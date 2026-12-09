@@ -1,6 +1,6 @@
 //! Formatting logic for CrossingEvent badges and human-readable messages.
 
-use super::types::{Band, CrossingEvent, LimitBoardKind, LineDirection};
+use super::types::{Band, CrossingEvent, LimitBoardKind, LineDirection, MilestoneTone};
 
 impl CrossingEvent {
     /// Compact badge text for multi-anomaly composite alerts.
@@ -65,13 +65,14 @@ impl CrossingEvent {
                     LimitBoardKind::BrokenLimitDown => "🚀跌停翘板".to_string(),
                 }
             }
-            CrossingEvent::IndexMilestone { milestone, is_breakout, .. } => {
-                if *is_breakout {
-                    format!("🚀突破{milestone:.0}点")
-                } else {
-                    format!("📉跌破{milestone:.0}点")
-                }
-            }
+            CrossingEvent::IndexMilestone { milestone, tone, .. } => match tone {
+                MilestoneTone::StrongBreakout => format!("🚀强势突破{milestone:.0}点"),
+                MilestoneTone::Breakout => format!("📈突破{milestone:.0}点"),
+                MilestoneTone::VolumeReclaim => format!("📈放量收复{milestone:.0}点"),
+                MilestoneTone::VolumeBreakdown => format!("💥放量跌破{milestone:.0}点"),
+                MilestoneTone::Breakdown => format!("📉跌破{milestone:.0}点"),
+                MilestoneTone::PullbackLoss => format!("⚠️回落失守{milestone:.0}点"),
+            },
         }
     }
 
@@ -162,13 +163,26 @@ impl CrossingEvent {
                     LimitBoardKind::BrokenLimitDown => format!("{name} 🚀 跌停翘板！开板回升至 {change_pct:+.2}%，现价 {price:.2}"),
                 }
             }
-            CrossingEvent::IndexMilestone { milestone, is_breakout, price, change_pct, .. } => {
-                if *is_breakout {
+            CrossingEvent::IndexMilestone { milestone, tone, price, change_pct, .. } => match tone {
+                MilestoneTone::StrongBreakout => {
                     format!("{name} 🚀 强势突破 {milestone:.0} 点大关！现报 {price:.2} ({change_pct:+.2}%)")
-                } else {
+                }
+                MilestoneTone::Breakout => {
+                    format!("{name} 📈 突破 {milestone:.0} 点大关！现报 {price:.2} ({change_pct:+.2}%)")
+                }
+                MilestoneTone::VolumeReclaim => {
+                    format!("{name} 📈 放量收复 {milestone:.0} 点关口！现报 {price:.2} ({change_pct:+.2}%)")
+                }
+                MilestoneTone::VolumeBreakdown => {
+                    format!("{name} 💥 放量跌破 {milestone:.0} 点整数关口！现报 {price:.2} ({change_pct:+.2}%)")
+                }
+                MilestoneTone::Breakdown => {
                     format!("{name} 📉 跌破 {milestone:.0} 点整数关口！现报 {price:.2} ({change_pct:+.2}%)")
                 }
-            }
+                MilestoneTone::PullbackLoss => {
+                    format!("{name} ⚠️ 回落失守 {milestone:.0} 点关口！现报 {price:.2} ({change_pct:+.2}%)")
+                }
+            },
         }
     }
 }

@@ -135,6 +135,10 @@ pub struct TrendSignal {
     pub sector_linkage: Option<crate::market_overview::SectorLinkage>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fall_attribution: Option<super::FallAttribution>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vol_ratio: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub slope_pct: Option<f64>,
 }
 
 pub(super) fn now_epoch_secs() -> u64 {

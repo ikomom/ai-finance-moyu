@@ -56,6 +56,13 @@ pub(super) async fn poll_quotes(app: &AppHandle) -> Result<(), String> {
         let session = crate::market::session_at(now);
         let is_continuous = session.is_continuous_trading();
 
+        // Snapshot trend signals before locking tracker to keep lock acquisition flat.
+        let trend_signals = state
+            .trend_signals
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+
         // Evaluate crossings against the *previous* tick before we replace the
         // stored quotes, otherwise every poll would look like a fresh seed.
         let mut tracker = state.tracker.lock().unwrap_or_else(|e| e.into_inner());
@@ -81,10 +88,11 @@ pub(super) async fn poll_quotes(app: &AppHandle) -> Result<(), String> {
 
         for q in &quotes {
             if let Some(item) = cfg.watchlist.iter().find(|w| w.code == q.code) {
-                events.extend(tracker.update_quote(
+                events.extend(tracker.update_quote_with_trend(
                     &item.spec(cfg.alert_pct),
                     q,
                     anomaly_cfg,
+                    trend_signals.get(&q.code),
                 ));
             }
         }

@@ -120,6 +120,25 @@ pub enum LimitBoardKind {
     BrokenLimitDown,
 }
 
+/// Semantic tone of an index milestone crossing, derived from day change, volume, and trend.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum MilestoneTone {
+    /// 红盘 + 放量 + 走势非承压：强势突破
+    StrongBreakout,
+    /// 红盘 + 平量/缩量：突破
+    #[default]
+    Breakout,
+    /// 绿盘 + 放量：放量收复
+    VolumeReclaim,
+    /// 绿盘 + 放量：放量跌破
+    VolumeBreakdown,
+    /// 绿盘 + 平量/缩量：跌破
+    Breakdown,
+    /// 红盘冲高回落：回落失守
+    PullbackLoss,
+}
+
 /// Something that just crossed a threshold or triggered an anomaly.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
@@ -167,6 +186,8 @@ pub enum CrossingEvent {
         is_breakout: bool,
         price: f64,
         change_pct: f64,
+        #[serde(default)]
+        tone: MilestoneTone,
     },
 }
 

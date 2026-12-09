@@ -48,6 +48,8 @@ pub fn analyze_trend(
                     None
                 },
                 sector_linkage,
+                vol_ratio: None,
+                slope_pct: None,
             });
         }
     };
@@ -143,6 +145,8 @@ pub fn analyze_trend(
         rounded_bias,
         sector_linkage.as_ref(),
     );
+    let rounded_vol_ratio = Some((vol_ratio * 100.0).round() / 100.0);
+    let rounded_slope = Some((slope_pct * 100.0).round() / 100.0);
     let make_signal = |state: TrendState, score: i32, summary: String| {
         TrendSignal {
             state,
@@ -156,6 +160,8 @@ pub fn analyze_trend(
             orb_low,
             sector_linkage: sector_linkage.clone(),
             fall_attribution: fall_attr.clone(),
+            vol_ratio: rounded_vol_ratio,
+            slope_pct: rounded_slope,
         }
     };
 
@@ -285,6 +291,8 @@ pub fn analyze_trend(
         orb_low,
         sector_linkage,
         fall_attribution: fall_attr,
+        vol_ratio: rounded_vol_ratio,
+        slope_pct: rounded_slope,
     })
 }
 

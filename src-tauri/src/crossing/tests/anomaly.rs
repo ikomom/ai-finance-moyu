@@ -118,7 +118,7 @@
         let q0 = mock_quote("sh000001", 3350.0, 0.0, 10000.0);
         assert!(t.update_quote_at(&s, &q0, &cfg, t0).is_empty());
 
-        let q1 = mock_quote("sh000001", 3402.0, 1.55, 20000.0);
+        let q1 = mock_quote("sh000001", 3405.0, 1.55, 20000.0);
         let evs = t.update_quote_at(&s, &q1, &cfg, t0 + Duration::from_secs(10));
         assert_eq!(evs.len(), 1);
         assert!(matches!(

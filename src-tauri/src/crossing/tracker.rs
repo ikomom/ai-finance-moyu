@@ -21,6 +21,7 @@ pub struct CrossingTracker {
     intraday_states: HashMap<String, SecurityIntradayState>,
     prev_pcts: HashMap<String, f64>,
     prev_prices: HashMap<String, f64>,
+    milestone_zones: HashMap<String, super::milestone::MilestoneZone>,
 }
 
 impl Default for CrossingTracker {
@@ -50,6 +51,7 @@ impl CrossingTracker {
             intraday_states: HashMap::new(),
             prev_pcts: HashMap::new(),
             prev_prices: HashMap::new(),
+            milestone_zones: HashMap::new(),
         }
     }
 
@@ -194,7 +196,17 @@ impl CrossingTracker {
         quote: &Quote,
         anomaly_cfg: &AnomalyAlertConfig,
     ) -> Vec<CrossingEvent> {
-        self.update_quote_at(spec, quote, anomaly_cfg, Instant::now())
+        self.update_quote_at_with_trend(spec, quote, anomaly_cfg, None, Instant::now())
+    }
+
+    pub fn update_quote_with_trend(
+        &mut self,
+        spec: &WatchSpec,
+        quote: &Quote,
+        anomaly_cfg: &AnomalyAlertConfig,
+        trend_signal: Option<&crate::trend_engine::TrendSignal>,
+    ) -> Vec<CrossingEvent> {
+        self.update_quote_at_with_trend(spec, quote, anomaly_cfg, trend_signal, Instant::now())
     }
 
     pub fn update_quote_at(
@@ -204,20 +216,42 @@ impl CrossingTracker {
         anomaly_cfg: &AnomalyAlertConfig,
         now: Instant,
     ) -> Vec<CrossingEvent> {
+        self.update_quote_at_with_trend(spec, quote, anomaly_cfg, None, now)
+    }
+
+    pub fn update_quote_at_with_trend(
+        &mut self,
+        spec: &WatchSpec,
+        quote: &Quote,
+        anomaly_cfg: &AnomalyAlertConfig,
+        trend_signal: Option<&crate::trend_engine::TrendSignal>,
+        now: Instant,
+    ) -> Vec<CrossingEvent> {
         if crate::auction_engine::is_index_symbol(&quote.code) {
             if quote.price <= 0.0 {
                 return Vec::new();
             }
             let mut events = self.update_at(spec, quote.price, quote.change_pct, now);
             let prev_p = self.prev_prices.insert(spec.code.clone(), quote.price);
+            let state = self.intraday_states.entry(spec.code.clone()).or_default();
+            state.samples.push(super::anomaly::QuoteSample {
+                time: now,
+                price: quote.price,
+                volume: quote.volume,
+            });
+            state
+                .samples
+                .retain(|s| now.saturating_duration_since(s.time).as_secs() <= 120);
+
             if anomaly_cfg.index_milestones {
                 let last_fired = &mut self.last_fired;
                 let cooldown = self.cooldown;
                 if let Some(ev) = super::milestone::evaluate_milestone(
-                    &spec.code,
-                    quote.price,
-                    quote.change_pct,
+                    quote,
                     prev_p,
+                    &mut self.milestone_zones,
+                    &state.samples,
+                    trend_signal,
                     now,
                     |k| Self::check_cooldown(last_fired, cooldown, k, now),
                 ) {
@@ -272,6 +306,7 @@ impl CrossingTracker {
     pub fn reset_intraday(&mut self) {
         self.intraday_states.clear();
         self.desktop_notif_fired.clear();
+        self.milestone_zones.clear();
         self.last_fired.retain(|k, _| {
             !k.contains(":broken_")
                 && !k.contains(":vol_burst")
@@ -297,6 +332,11 @@ impl CrossingTracker {
         self.line_above.retain(|k, _| keep.contains(k));
         self.desktop_notif_fired.retain(|k, _| keep.contains(k));
         self.intraday_states.retain(|k, _| keep.contains(k));
+        self.milestone_zones.retain(|k, _| {
+            k.split_once(':')
+                .map(|(code, _)| keep.iter().any(|c| c == code))
+                .unwrap_or(false)
+        });
         self.last_fired.retain(|k, _| {
             k.split_once(':')
                 .map(|(code, _)| keep.iter().any(|c| c == code))

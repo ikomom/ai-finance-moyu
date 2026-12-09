@@ -59,4 +59,5 @@ docs/indicators/
 | **涨跌停与炸板** | Limit Board | 盘口板态 | `src-tauri/src/trend_engine/limit_board.rs` | `TrendBadge.tsx` / `StockBadge.tsx` | [limit_board.md](tape/limit_board.md) |
 | **市场涨跌分布** | Market Breadth | 宏观全景 | `src-tauri/src/market_overview/breadth.rs` | `GlobalStatusBadge.tsx` | [market_breadth.md](market/market_breadth.md) |
 | **两市总成交额** | Market Volume | 宏观全景 | `src-tauri/src/market_overview/fetcher.rs` | `GlobalStatusBadge.tsx` | [market_volume.md](market/market_volume.md) |
+| **指数整数关口** | Index Milestone | 宏观指数 | `src-tauri/src/crossing/milestone.rs` | `AlertBanner` / 系统通知 | [index_milestone.md](macro/index_milestone.md) |
 | **龙虎榜席位雷达** | Seat Radar | 龙虎榜席位 | `src-tauri/src/market_overview/concepts_db.rs` | `DragonTigerBadge.tsx` / `SeatRadarView.tsx` | [seat_radar.md](dragon_tiger/seat_radar.md) |
