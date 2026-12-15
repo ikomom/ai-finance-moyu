@@ -99,7 +99,8 @@ pub async fn execute_decision(
                 "stop_loss": "严格止损 / 减仓规避",
                 "buy": "顺势做多 / 逢低吸纳",
                 "oversold_bounce": "超跌反弹 / 低吸博弈",
-                "support_test": "考验支撑 / 观察企稳"
+                "support_test": "考验支撑 / 观察企稳",
+                "broken_limit_up": "涨停炸板 / 逢高减仓"
             }
         },
         "market_attribution": {

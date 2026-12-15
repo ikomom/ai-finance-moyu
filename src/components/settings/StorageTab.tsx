@@ -11,6 +11,7 @@ import {
   selectFolder,
 } from '../../tauri'
 import type { StorageStats } from '../../types'
+import { DbBackupSection } from './DbBackupSection'
 import { useSettings } from './SettingsContext'
 import './StorageTab.css'
 
@@ -151,6 +152,9 @@ export function StorageTab() {
           <span>💡 提示：迁移会将当前配置、模拟账本、分时归档及日志整体安全搬迁，并在系统保留自动重定向指针。</span>
         </div>
       </div>
+
+      {/* 1.5 SQLite Rolling Backup Card */}
+      <DbBackupSection onBackedUp={() => void loadStats()} />
 
       {/* 2. Detailed Cache Breakdown Card */}
       <div class="storage-card">

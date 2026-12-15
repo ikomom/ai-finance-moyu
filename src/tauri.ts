@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
-import type { DayTrend, KlinePeriod, KLineData, MigrateResult, MultiDayTrend, StorageStats, Trend } from './types'
+import type { BackupInfo, DayTrend, KlinePeriod, KLineData, MigrateResult, MultiDayTrend, StorageStats, Trend } from './types'
 import type {
   CustomSeatMapping,
   MarketDragonTigerOverview,
@@ -221,6 +221,15 @@ export async function openDataFolder(): Promise<void> {
 export async function selectFolder(): Promise<string | null> {
   if (!inTauri()) return null
   return await invoke<string | null>('select_folder')
+}
+
+export async function backupDatabase(): Promise<BackupInfo> {
+  return await invoke<BackupInfo>('backup_database')
+}
+
+export async function openBackupsFolder(): Promise<void> {
+  if (!inTauri()) return
+  await invoke('open_backups_folder')
 }
 
 export async function fetchAvailableHistoryDates(code: string): Promise<string[]> {

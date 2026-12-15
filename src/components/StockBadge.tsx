@@ -13,6 +13,13 @@ export interface StockBadgeProps {
   showDetails?: boolean
 }
 
+const LIMIT_BOARD_STATES = new Set([
+  'sealedLimitUp',
+  'brokenLimitUp',
+  'sealedLimitDown',
+  'brokenLimitDown',
+])
+
 /**
  * A股个股专属实战操盘穿透诊断与量化决断微标 (StockBadge).
  *
@@ -20,6 +27,8 @@ export interface StockBadgeProps {
  */
 export function StockBadge(props: StockBadgeProps) {
   const diag = () => diagnoseStock(props.quote, props.signal)
+  const isLimitBoard = () =>
+    Boolean(props.signal?.state && LIMIT_BOARD_STATES.has(props.signal.state))
 
   const ai = useAiDecision(
     () => props.quote,
@@ -30,7 +39,7 @@ export function StockBadge(props: StockBadgeProps) {
     const res = ai.result()
     return res && props.quote?.code && res.code === props.quote.code ? res : null
   }
-  const isAiActive = () => ai.isEnabled() && Boolean(aiResult())
+  const isAiActive = () => !isLimitBoard() && ai.isEnabled() && Boolean(aiResult())
 
   const tone = (): StockDiagnosisTone => {
     if (!isAiActive()) return diag().tone

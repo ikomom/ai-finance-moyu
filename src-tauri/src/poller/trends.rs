@@ -2,12 +2,13 @@
 //!
 //! Split from `poller.rs` to stay inside the 300-line budget (AGENTS.md §11).
 
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 
 use crate::quote::Quote;
 use crate::state::AppState;
 
-use super::emit_snapshot;
+use super::status::spawn_system_notification;
+use super::{emit_snapshot, AlertNotification};
 
 ///   blocking or unbounded flooding, preventing CDN rate limits and high latency.
 pub async fn poll_trends(app: &AppHandle) -> Result<(), String> {
@@ -141,8 +142,52 @@ pub async fn poll_trends(app: &AppHandle) -> Result<(), String> {
     };
     crate::config::save_cache(app, &cache);
 
+    crate::swing_engine::runner::tick(app).await;
+    check_intraday_macd_alerts(app);
     emit_snapshot(app);
     Ok(())
+}
+
+fn check_intraday_macd_alerts(app: &AppHandle) {
+    let is_continuous = crate::market::session_at(crate::market::beijing_now()).is_continuous_trading();
+    if !is_continuous {
+        return;
+    }
+    let state = app.state::<AppState>();
+    let (codes, anomaly_cfg, notify_desktop) = {
+        let cfg = state.config.lock().unwrap_or_else(|e| e.into_inner());
+        (cfg.codes(), cfg.anomaly_alerts.clone(), cfg.notifications)
+    };
+    if !anomaly_cfg.intraday_macd_cross {
+        return;
+    }
+
+    let quotes = state.quotes.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let trends = state.trends.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let now = std::time::Instant::now();
+    let mut fired = Vec::new();
+
+    {
+        let mut tracker = state.tracker.lock().unwrap_or_else(|e| e.into_inner());
+        for code in &codes {
+            let (Some(q), Some(t)) = (quotes.get(code), trends.get(code)) else { continue };
+            let (pri, fb) = crate::crossing::macd_cross::benchmark_index_for(code);
+            let idx_t = trends.get(pri).filter(|x| x.points.len() >= 15).or_else(|| trends.get(fb));
+            if let Some(ev) = tracker.update_intraday_macd(q, t, idx_t, &anomaly_cfg, now) {
+                let msg = ev.message(&q.name);
+                let desktop_ok = notify_desktop && tracker.allow_desktop_notification(code, now);
+                fired.push((AlertNotification { code: code.clone(), name: q.name.clone(), message: msg }, desktop_ok));
+            }
+        }
+    }
+
+    for (notif, desktop_ok) in fired {
+        log::info!(target: "ALERT", "{}", notif.message);
+        let _ = app.emit("alert", &notif);
+        if desktop_ok {
+            spawn_system_notification(app, &notif);
+        }
+    }
 }
 
 pub(super) fn update_trend_signals(state: &AppState, enabled: bool) {

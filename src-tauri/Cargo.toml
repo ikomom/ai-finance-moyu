@@ -1,6 +1,6 @@
 [package]
 name = "ai-finance-moyu"
-version = "0.4.6"
+version = "0.5.0"
 description = "A股摸鱼悬浮窗"
 authors = ["you"]
 edition = "2021"
@@ -43,6 +43,7 @@ log = "0.4"
 tauri-plugin-single-instance = "2.5.2"
 tauri-plugin-updater = "2.14.0"
 tauri-plugin-process = "2"
+rusqlite = { version = "0.32", features = ["bundled"] }
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]

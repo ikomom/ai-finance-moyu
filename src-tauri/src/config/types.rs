@@ -42,6 +42,9 @@ pub struct WatchItem {
     /// Optional assigned watchlist group ID (defaults to "default").
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group: Option<String>,
+    /// Optional per-security Swing & Intraday-T Radar configuration.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub swing: Option<crate::swing_engine::SwingConfig>,
 }
 
 impl WatchItem {
@@ -57,6 +60,7 @@ impl WatchItem {
             custom_ma: None,
             custom_macd: None,
             group: None,
+            swing: None,
         }
     }
 

@@ -65,6 +65,11 @@ pub fn show_context_menu(
             None
         };
         let cost_alert_item = MenuItemBuilder::with_id(format!("stock:cost_alert:{code}"), "⚙️ 持仓成本与预警…").build(app)?;
+        let strategy_item = if !is_index {
+            Some(MenuItemBuilder::with_id(format!("stock:strategy:{code}"), "🎯 策略设置…").build(app)?)
+        } else {
+            None
+        };
         let lhb_item = if show_lhb {
             Some(MenuItemBuilder::with_id(format!("stock:dragon_tiger:{code}"), "🐉 龙虎榜与舆情…").build(app)?)
         } else {
@@ -148,6 +153,9 @@ pub fn show_context_menu(
             builder = builder.item(t);
         }
         builder = builder.item(&cost_alert_item);
+        if let Some(ref st) = strategy_item {
+            builder = builder.item(st);
+        }
         if let Some(ref l) = lhb_item {
             builder = builder.item(l);
         }

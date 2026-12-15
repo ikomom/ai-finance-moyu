@@ -262,6 +262,18 @@ impl CrossingTracker {
         }
 
         let mut events = self.update_at(spec, quote.price, quote.change_pct, now);
+        if super::tiers::should_suppress_bullish_pct_breakout(quote, trend_signal) {
+            events.retain(|e| {
+                !matches!(
+                    e,
+                    CrossingEvent::AlertPct {
+                        side: Band::Above,
+                        is_pullback: false,
+                        ..
+                    }
+                )
+            });
+        }
 
         if quote.price <= 0.0 {
             return events;
@@ -284,6 +296,26 @@ impl CrossingTracker {
 
         events.extend(anomaly_events);
         events
+    }
+
+    /// Evaluate 1-minute intraday MACD golden/death cross for a security or index.
+    pub fn update_intraday_macd(
+        &mut self,
+        quote: &Quote,
+        trend: &crate::quote::Trend,
+        index_trend: Option<&crate::quote::Trend>,
+        anomaly_cfg: &AnomalyAlertConfig,
+        now: Instant,
+    ) -> Option<CrossingEvent> {
+        if !anomaly_cfg.intraday_macd_cross || quote.price <= 0.0 {
+            return None;
+        }
+        let last_fired = &mut self.last_fired;
+        let cooldown = self.cooldown;
+        super::macd_cross::evaluate_intraday_macd_cross(quote, trend, index_trend, |key, cd| {
+            let actual_cd = if cooldown.is_zero() { Duration::ZERO } else { cd };
+            Self::check_cooldown(last_fired, actual_cd, key, now)
+        })
     }
 
     /// Check whether a desktop system notification is allowed for this security.
@@ -316,6 +348,7 @@ impl CrossingTracker {
                 && !k.contains(":rapid_")
                 && !k.contains(":extreme_")
                 && !k.contains(":milestone:")
+                && !k.contains(":macd_")
         });
     }
 

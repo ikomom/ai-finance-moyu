@@ -42,6 +42,34 @@ pub fn adaptive_threshold_tiers(code: &str, user_threshold: Option<f64>) -> Vec<
     }
 }
 
+/// Suppress bullish percentage breakout notifications when the stock is actually
+/// plunging from a broken limit-up, pulling back sharply (>= 2% from intraday high),
+/// or trading below intraday VWAP.
+pub(crate) fn should_suppress_bullish_pct_breakout(
+    quote: &crate::quote::Quote,
+    trend_signal: Option<&crate::trend_engine::TrendSignal>,
+) -> bool {
+    if let Some(sig) = trend_signal {
+        if sig.state == crate::trend_engine::TrendState::BrokenLimitUp || sig.bias_pct <= -0.3 {
+            return true;
+        }
+    }
+    if quote.high > 0.0 && quote.price > 0.0 {
+        let pullback_from_high_pct = (quote.high - quote.price) / quote.high * 100.0;
+        if pullback_from_high_pct >= 2.0 {
+            return true;
+        }
+    }
+    if let Some((limit_up, _)) =
+        crate::market::calculate_limit_prices(&quote.code, &quote.name, quote.pre_close)
+    {
+        if quote.high >= limit_up - 0.005 && quote.price < limit_up - 0.02 {
+            return true;
+        }
+    }
+    false
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -8,6 +8,7 @@ import { IndexBadge } from '../components/IndexBadge'
 import { Sparkline } from '../components/Sparkline'
 import { StatusLine } from '../components/StatusLine'
 import { StockBadge } from '../components/StockBadge'
+import { SwingBadge } from '../components/swing/SwingBadge'
 import { GroupDropdown } from '../components/watch/GroupDropdown'
 import {
   ALL_GROUP_ID,
@@ -184,9 +185,12 @@ export function List(props: { flash: boolean }) {
                         <Show
                           when={isIndexCode(q.code)}
                           fallback={
-                            <Show when={s().config.trendEngine && s().trendSignals?.[q.code]}>
-                              <StockBadge signal={s().trendSignals[q.code]} quote={q} compact />
-                            </Show>
+                            <>
+                              <Show when={s().config.trendEngine && s().trendSignals?.[q.code]}>
+                                <StockBadge signal={s().trendSignals[q.code]} quote={q} compact />
+                              </Show>
+                              <SwingBadge signal={s().swingSignals?.[q.code]} name={q.name} />
+                            </>
                           }
                         >
                           <IndexBadge compact quote={q} overview={s().marketOverview} signal={s().trendSignals?.[q.code]} />

@@ -69,6 +69,8 @@ pub struct Snapshot {
     pub trades: Vec<crate::portfolio::TradeRecord>,
     #[serde(default)]
     pub positions: Vec<crate::portfolio::PortfolioPosition>,
+    #[serde(default)]
+    pub swing_signals: HashMap<String, crate::swing_engine::SwingSignal>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -135,6 +137,8 @@ pub struct AppState {
     pub hotkey_bindings: Mutex<HotkeyBindings>,
     pub portfolio: Mutex<crate::portfolio::PortfolioData>,
     pub dragon_tiger_client: crate::dragon_tiger::DragonTigerClient,
+    pub swing_signals: Mutex<HashMap<String, crate::swing_engine::SwingSignal>>,
+    pub swing_runtime: Mutex<crate::swing_engine::SwingRuntimeState>,
 }
 
 impl AppState {
@@ -202,6 +206,8 @@ impl AppState {
             hotkey_bindings: Mutex::new(HotkeyBindings::default()),
             portfolio: Mutex::new(portfolio),
             dragon_tiger_client: crate::dragon_tiger::DragonTigerClient::new(),
+            swing_signals: Mutex::new(HashMap::new()),
+            swing_runtime: Mutex::new(crate::swing_engine::SwingRuntimeState::default()),
         }
     }
 
@@ -229,6 +235,7 @@ impl AppState {
         let status = self.status.lock().unwrap_or_else(|e| e.into_inner()).clone();
         let dock = *self.dock_state.lock().unwrap_or_else(|e| e.into_inner());
         let market_overview = self.market_overview.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let swing_signals = self.swing_signals.lock().unwrap_or_else(|e| e.into_inner()).clone();
 
 
         let ordered = config
@@ -260,6 +267,7 @@ impl AppState {
             pending_orders,
             trades,
             positions,
+            swing_signals,
         }
     }
 }

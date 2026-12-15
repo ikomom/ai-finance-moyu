@@ -2,6 +2,7 @@ pub mod auction_engine;
 pub mod commands;
 mod config;
 mod crossing;
+pub mod db;
 pub mod dragon_tiger;
 pub mod history_trend;
 pub mod logger;
@@ -13,6 +14,7 @@ mod quote;
 mod search;
 mod state;
 pub mod storage;
+pub mod swing_engine;
 mod tray;
 mod trend_engine;
 pub mod window;
@@ -45,6 +47,9 @@ pub fn run() {
         .setup(|app| {
             if let Err(e) = logger::init(app.handle()) {
                 eprintln!("初始化日志系统失败: {e}");
+            }
+            if let Err(e) = db::init(app.handle()) {
+                log::error!(target: "SYSTEM", "初始化 SQLite 数据库失败: {e}");
             }
 
             let cfg = config::load(app.handle());
@@ -245,8 +250,12 @@ pub fn run() {
             commands::migrate_data_dir,
             commands::open_data_folder,
             commands::select_folder,
+            commands::backup_database,
+            commands::open_backups_folder,
             commands::get_available_history_dates,
             commands::get_historical_day_trend,
+            commands::ensure_swing_broker,
+            commands::get_swing_report,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

@@ -38,6 +38,9 @@ docs/indicators/
 │   ├── market_breadth.md          # 市场涨跌平分布与赚钱效应 (Market Breadth)
 │   └── market_volume.md           # 两市总成交额与环比放量/缩量 (Market Volume)
 │
+├── swing/                         # 【波段与分时异动策略域】
+│   └── swing_radar.md             # 波段与做 T 雷达 + 分时 MACD 金叉/死叉
+│
 └── dragon_tiger/                  # 【龙虎榜与席位追踪域】
     └── seat_radar.md              # 知名游资与机构席位雷达 (Seat Radar)
 ```
@@ -60,4 +63,6 @@ docs/indicators/
 | **市场涨跌分布** | Market Breadth | 宏观全景 | `src-tauri/src/market_overview/breadth.rs` | `GlobalStatusBadge.tsx` | [market_breadth.md](market/market_breadth.md) |
 | **两市总成交额** | Market Volume | 宏观全景 | `src-tauri/src/market_overview/fetcher.rs` | `GlobalStatusBadge.tsx` | [market_volume.md](market/market_volume.md) |
 | **指数整数关口** | Index Milestone | 宏观指数 | `src-tauri/src/crossing/milestone.rs` | `AlertBanner` / 系统通知 | [index_milestone.md](macro/index_milestone.md) |
+| **波段与做 T 雷达** | Swing Radar | 波段策略 | `src-tauri/src/swing_engine/evaluator.rs` | `SwingBadge.tsx` / `StrategyModal.tsx` | [swing_radar.md](swing/swing_radar.md) |
+| **分时 MACD 金叉/死叉** | Intraday MACD Cross | 分时异动 | `src-tauri/src/crossing/macd_cross.rs` | `AlertBanner` / 系统通知 | [swing_radar.md](swing/swing_radar.md) |
 | **龙虎榜席位雷达** | Seat Radar | 龙虎榜席位 | `src-tauri/src/market_overview/concepts_db.rs` | `DragonTigerBadge.tsx` / `SeatRadarView.tsx` | [seat_radar.md](dragon_tiger/seat_radar.md) |

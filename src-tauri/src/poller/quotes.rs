@@ -79,6 +79,7 @@ pub(super) async fn poll_quotes(app: &AppHandle) -> Result<(), String> {
             volume_burst: false,
             limit_board: false,
             index_milestones: false,
+            intraday_macd_cross: false,
         };
         let anomaly_cfg = if is_continuous {
             &cfg.anomaly_alerts

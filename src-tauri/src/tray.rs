@@ -205,6 +205,10 @@ pub fn handle_menu(app: &AppHandle, id: &str) {
             let code = other.trim_start_matches("stock:cost_alert:");
             let _ = app.emit("open-cost-alert-modal", serde_json::json!({ "code": code }));
         }
+        other if other.starts_with("stock:strategy:") => {
+            let code = other.trim_start_matches("stock:strategy:");
+            let _ = app.emit("open-strategy-modal", serde_json::json!({ "code": code }));
+        }
         other if other.starts_with("stock:dragon_tiger:") => {
             let code = other.trim_start_matches("stock:dragon_tiger:");
             log::info!(target: "USER", "右键菜单查看个股龙虎榜与舆情: {code}");

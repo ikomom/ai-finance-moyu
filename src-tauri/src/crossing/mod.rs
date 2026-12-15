@@ -2,6 +2,7 @@
 
 pub mod types;
 pub mod anomaly;
+pub mod macd_cross;
 pub mod tiers;
 pub mod milestone;
 mod format;

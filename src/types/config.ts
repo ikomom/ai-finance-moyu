@@ -6,6 +6,7 @@
 export type LineDirection = 'above' | 'below'
 
 import type { AiDecisionConfig } from './aiDecision'
+import type { SwingConfig } from './swing'
 
 export interface PriceLine {
   price: number
@@ -68,6 +69,8 @@ export interface WatchItem {
   customMacd?: [number, number, number] | null
   /** Assigned group ID (e.g. 'default' or custom) */
   group?: string | null
+  /** Optional Swing & Intraday-T Radar configuration */
+  swing?: SwingConfig | null
 }
 
 export interface SearchResult {
@@ -297,4 +300,5 @@ export interface AnomalyAlertConfig {
   volumeBurst: boolean
   limitBoard: boolean
   indexMilestones?: boolean
+  intradayMacdCross?: boolean
 }

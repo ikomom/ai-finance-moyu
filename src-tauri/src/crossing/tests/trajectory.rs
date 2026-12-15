@@ -148,3 +148,54 @@ fn test_intraday_new_high_pullback_not_fired_on_minor_bounce() {
     let evs = t.update_quote_at(&s, &q2, &cfg, t0 + Duration::from_secs(10));
     assert!(!evs.iter().any(|e| matches!(e, CrossingEvent::IntradayExtreme { .. })), "Bounce below previous high must not fire IntradayExtreme");
 }
+
+#[test]
+fn test_broken_limit_up_plunge_suppresses_bullish_breakout() {
+    let mut t = CrossingTracker::without_cooldown();
+    let s = WatchSpec {
+        code: "sh600396".into(),
+        alert_pct: Some(3.0),
+        price_lines: vec![],
+    };
+    let cfg = AnomalyAlertConfig::default();
+    let t0 = Instant::now();
+
+    // 1. Initial tick at 0% (pre_close = 10.13, limit_up = 11.14)
+    let mut q0 = mock_quote("sh600396", 10.13, 0.0, 10.13, 10.13);
+    q0.pre_close = 10.13;
+    t.update_quote_at(&s, &q0, &cfg, t0);
+
+    // 2. Opened at limit-up 11.14 then plunged to 10.68 (+5.43%)
+    let mut q1 = mock_quote("sh600396", 10.68, 5.43, 11.14, 10.64);
+    q1.pre_close = 10.13;
+    let evs = t.update_quote_at(&s, &q1, &cfg, t0 + Duration::from_secs(5));
+    assert!(
+        !evs.iter().any(|e| matches!(
+            e,
+            CrossingEvent::AlertPct {
+                side: crate::crossing::types::Band::Above,
+                is_pullback: false,
+                ..
+            }
+        )),
+        "Broken limit-up plunge must not emit bullish AlertPct breakout"
+    );
+
+    // 3. Clean upward breakout without pullback still fires bullish AlertPct
+    let mut t_clean = CrossingTracker::without_cooldown();
+    t_clean.update_quote_at(&s, &q0, &cfg, t0);
+    let mut q_clean = mock_quote("sh600396", 10.68, 5.43, 10.68, 10.13);
+    q_clean.pre_close = 10.13;
+    let evs_clean = t_clean.update_quote_at(&s, &q_clean, &cfg, t0 + Duration::from_secs(5));
+    assert!(
+        evs_clean.iter().any(|e| matches!(
+            e,
+            CrossingEvent::AlertPct {
+                side: crate::crossing::types::Band::Above,
+                is_pullback: false,
+                ..
+            }
+        )),
+        "Clean upward breakout must still emit bullish AlertPct"
+    );
+}

@@ -6,11 +6,13 @@ import { DragonTigerDrawer } from '../dragon_tiger/DragonTigerDrawer'
 import { MiniTradeDrawer } from '../portfolio/MiniTradeDrawer'
 import { CostAlertModal } from './CostAlertModal'
 import { QuickAddModal } from './QuickAddModal'
+import { StrategyModal } from '../swing/StrategyModal'
 
 export function GlobalModals() {
   const [tradeCode, setTradeCode] = createSignal<string | null>(null)
   const [tradePrice, setTradePrice] = createSignal<number | null>(null)
   const [costAlertCode, setCostAlertCode] = createSignal<string | null>(null)
+  const [strategyCode, setStrategyCode] = createSignal<string | null>(null)
   const [showQuickAdd, setShowQuickAdd] = createSignal(false)
   const [dragonTigerCode, setDragonTigerCode] = createSignal<string | null>(null)
 
@@ -27,6 +29,9 @@ export function GlobalModals() {
   })
   useBackInterceptor(() => Boolean(costAlertCode()), () => {
     setCostAlertCode(null)
+  })
+  useBackInterceptor(() => Boolean(strategyCode()), () => {
+    setStrategyCode(null)
   })
   useBackInterceptor(showQuickAdd, () => {
     setShowQuickAdd(false)
@@ -46,6 +51,12 @@ export function GlobalModals() {
     listen<{ code?: string }>('open-cost-alert-modal', (evt) => {
       if (evt.payload?.code) {
         setCostAlertCode(evt.payload.code)
+      }
+    }).then((fn) => unlisteners.push(fn)).catch(() => {})
+
+    listen<{ code?: string }>('open-strategy-modal', (evt) => {
+      if (evt.payload?.code) {
+        setStrategyCode(evt.payload.code)
       }
     }).then((fn) => unlisteners.push(fn)).catch(() => {})
 
@@ -93,6 +104,15 @@ export function GlobalModals() {
           <CostAlertModal
             code={code()}
             onClose={() => setCostAlertCode(null)}
+          />
+        )}
+      </Show>
+
+      <Show when={strategyCode()}>
+        {(code) => (
+          <StrategyModal
+            code={code()}
+            onClose={() => setStrategyCode(null)}
           />
         )}
       </Show>

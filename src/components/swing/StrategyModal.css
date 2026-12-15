@@ -1,0 +1,113 @@
+.strategy-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(0, 0, 0, 0.48);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+
+.strategy-modal {
+  width: 100%;
+  max-width: 440px;
+  max-height: 90vh;
+  overflow-y: auto;
+  border-radius: 8px;
+  background: var(--surface-popover-bg);
+  border: 1px solid var(--surface-glass-border);
+  box-shadow: var(--shadow-popover);
+  padding: 12px 14px;
+  color: var(--text-primary);
+}
+
+.strategy-modal-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 8px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.strategy-modal-title {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.strategy-modal-code {
+  margin-left: 6px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.strategy-modal-close {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  font-size: 13px;
+  padding: 2px 6px;
+}
+
+.strategy-modal-close:hover {
+  color: var(--text-primary);
+}
+
+.strategy-family-tabs {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.strategy-family-btn {
+  flex: 1;
+  padding: 5px 8px;
+  border-radius: 5px;
+  border: 1px solid var(--border-color);
+  background: var(--surface-card-bg);
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.strategy-family-btn.active {
+  background: var(--color-accent-bg);
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+  font-weight: 500;
+}
+
+.strategy-family-btn.disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.strategy-modal-empty {
+  padding: 16px 0;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.strategy-modal-foot {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--surface-border-divider);
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+}
+
+.strategy-modal-done {
+  padding: 5px 16px;
+  border-radius: 4px;
+  border: 1px solid var(--color-accent);
+  background: var(--color-accent);
+  color: #ffffff;
+  font-size: 12px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+}

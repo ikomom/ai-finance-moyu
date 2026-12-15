@@ -134,6 +134,16 @@ export function AlertsTab() {
             <span class="switch-slider" />
             <span>🏛️ 指数关键整数关口提醒（自选指数突破/跌破整百、整千点大关，如 3300、3400 点）</span>
           </label>
+          <label class="switch-label">
+            <input
+              type="checkbox"
+              class="switch-input"
+              checked={form.anomalyAlerts?.intradayMacdCross ?? true}
+              onChange={(e) => setForm('anomalyAlerts', 'intradayMacdCross', e.currentTarget.checked)}
+            />
+            <span class="switch-slider" />
+            <span>📊 分时 MACD 低位金叉 / 高位死叉提醒（覆盖个股、ETF 与大盘指数，同向冷却 30 分钟）</span>
+          </label>
         </div>
       </div>
 

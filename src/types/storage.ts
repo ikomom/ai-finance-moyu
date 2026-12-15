@@ -18,3 +18,10 @@ export interface MigrateResult {
   totalBytes: number
   newDir: string
 }
+
+export interface BackupInfo {
+  fileName: string
+  path: string
+  sizeBytes: number
+  backupCount: number
+}

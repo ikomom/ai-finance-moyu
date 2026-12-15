@@ -144,7 +144,12 @@ fn copy_dir_all(src: &Path, dst: &Path, count: &mut usize, bytes: &mut u64) -> s
     for entry in fs::read_dir(src)? {
         let entry = entry?;
         let src_path = entry.path();
-        let dst_path = dst.join(entry.file_name());
+        let name = entry.file_name();
+        let name_str = name.to_string_lossy();
+        if name_str.ends_with(".db-wal") || name_str.ends_with(".db-shm") {
+            continue;
+        }
+        let dst_path = dst.join(name);
         if src_path.is_dir() {
             copy_dir_all(&src_path, &dst_path, count, bytes)?;
         } else {
@@ -184,26 +189,31 @@ pub fn migrate_data_dir(app: &AppHandle, target_dir_str: &str) -> Result<Migrate
     let mut file_count = 0;
     let mut total_bytes = 0;
 
-    // 1. Copy all existing files from current to target
-    if current.exists() {
-        copy_dir_all(&current, &target, &mut file_count, &mut total_bytes)
-            .map_err(|e| format!("复制文件到目标目录失败: {e}"))?;
-    }
+    // Hold DB mutex across checkpoint, file copy, pointer update, and reopen
+    crate::db::with_migration_lock(app, || {
+        // 1. Copy all existing files from current to target
+        if current.exists() {
+            copy_dir_all(&current, &target, &mut file_count, &mut total_bytes)
+                .map_err(|e| format!("复制文件到目标目录失败: {e}"))?;
+        }
 
-    // 2. Write pointer file in default AppData
-    let pointer_file = default_conf.join("data_dir_pointer.txt");
-    if target == default_conf {
-        // Resetting to default: remove pointer
-        if pointer_file.exists() {
-            let _ = fs::remove_file(pointer_file);
+        // 2. Write pointer file in default AppData
+        let pointer_file = default_conf.join("data_dir_pointer.txt");
+        if target == default_conf {
+            // Resetting to default: remove pointer
+            if pointer_file.exists() {
+                let _ = fs::remove_file(pointer_file);
+            }
+        } else {
+            if let Some(parent) = pointer_file.parent() {
+                let _ = fs::create_dir_all(parent);
+            }
+            fs::write(&pointer_file, target.to_string_lossy().as_bytes())
+                .map_err(|e| format!("写入数据目录引导指针失败: {e}"))?;
         }
-    } else {
-        if let Some(parent) = pointer_file.parent() {
-            let _ = fs::create_dir_all(parent);
-        }
-        fs::write(&pointer_file, target.to_string_lossy().as_bytes())
-            .map_err(|e| format!("写入数据目录引导指针失败: {e}"))?;
-    }
+
+        Ok(())
+    })?;
 
     crate::logger::update_log_dir(&target.join("logs"));
 
@@ -230,6 +240,28 @@ pub fn open_data_folder(app: &AppHandle) -> Result<(), String> {
             .arg(dir)
             .spawn()
             .map_err(|e| format!("打开文件夹失败: {e}"))?;
+    }
+    Ok(())
+}
+
+/// Trigger an on-demand rolling SQLite backup (`VACUUM INTO`, keeping latest 3).
+pub fn backup_database(app: &AppHandle) -> Result<crate::db::backup::BackupInfo, String> {
+    let backups_dir = crate::config::config_dir(app)?.join("backups");
+    crate::db::with_conn(app, |conn| {
+        crate::db::backup::create_manual_backup(conn, &backups_dir)
+    })
+}
+
+/// Open the SQLite `backups/` directory in Windows Explorer.
+pub fn open_backups_folder(app: &AppHandle) -> Result<(), String> {
+    let backups_dir = crate::config::config_dir(app)?.join("backups");
+    fs::create_dir_all(&backups_dir).map_err(|e| format!("创建备份目录失败: {e}"))?;
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("explorer")
+            .arg(backups_dir)
+            .spawn()
+            .map_err(|e| format!("打开备份目录失败: {e}"))?;
     }
     Ok(())
 }

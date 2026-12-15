@@ -1,0 +1,123 @@
+.watch-swing-box {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  border: 1px solid var(--color-accent-border);
+  background: var(--surface-card-bg);
+}
+
+.watch-swing-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.watch-swing-title {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.swing-t-pill {
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 11px;
+  cursor: pointer;
+  border: 1px solid var(--border-color);
+  background: var(--surface-card-hover);
+  color: var(--text-secondary);
+}
+
+.swing-t-pill:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+
+.watch-swing-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--surface-border-divider);
+}
+
+.watch-swing-row:last-child {
+  border-bottom: none;
+}
+
+.watch-swing-label {
+  font-size: 12px;
+  color: var(--text-primary);
+}
+
+.watch-swing-hint {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.swing-seg {
+  display: inline-flex;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.swing-seg button {
+  border: none;
+  background: var(--surface-card-bg);
+  color: var(--text-secondary);
+  padding: 4px 8px;
+  font-size: 11px;
+  cursor: pointer;
+  border-right: 1px solid var(--border-color);
+}
+
+.swing-seg button:last-child {
+  border-right: none;
+}
+
+.swing-seg button.active {
+  background: var(--color-accent);
+  color: #ffffff;
+}
+
+.swing-more-btn {
+  margin-top: 6px;
+  padding: 3px 8px;
+  font-size: 11px;
+  border-radius: 4px;
+  border: 1px solid var(--border-color);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.swing-more-btn:hover {
+  color: var(--text-primary);
+  border-color: var(--color-accent);
+}
+
+.swing-more-panel {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: var(--surface-input-bg);
+  border: 1px solid var(--border-color);
+}
+
+.swing-more-panel select,
+.swing-more-panel input[type="number"] {
+  background: var(--surface-card-bg);
+  color: var(--text-primary);
+  border: 1px solid var(--surface-input-border);
+  border-radius: 4px;
+  padding: 3px 7px;
+  font-size: 11px;
+}
+
+.swing-more-panel input[type="number"] {
+  width: 88px;
+}

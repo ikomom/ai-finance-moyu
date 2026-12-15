@@ -262,3 +262,5 @@ mod anomaly;
 mod dedup;
 #[path = "trajectory.rs"]
 mod trajectory;
+#[path = "macd_cross.rs"]
+mod macd_cross;

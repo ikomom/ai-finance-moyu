@@ -60,6 +60,8 @@ pub struct AnomalyAlertConfig {
     pub limit_board: bool,
     /// 指数心理整数关口突破/跌破 (整百/整五百大关)
     pub index_milestones: bool,
+    /// 1分钟分时 MACD 低位金叉 / 高位死叉提醒（覆盖个股、ETF 与指数，同向冷却 30 分钟）
+    pub intraday_macd_cross: bool,
 }
 
 impl Default for AnomalyAlertConfig {
@@ -70,6 +72,7 @@ impl Default for AnomalyAlertConfig {
             volume_burst: true,
             limit_board: true,
             index_milestones: true,
+            intraday_macd_cross: true,
         }
     }
 }

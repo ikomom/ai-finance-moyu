@@ -155,7 +155,7 @@ pub fn emit_snapshot(app: &AppHandle) {
     let _ = app.emit(EVENT_SNAPSHOT, snapshot);
 }
 
-mod status;
+pub(crate) mod status;
 mod trends;
 
 pub use trends::poll_trends;

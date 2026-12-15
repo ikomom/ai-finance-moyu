@@ -189,6 +189,18 @@ pub enum CrossingEvent {
         #[serde(default)]
         tone: MilestoneTone,
     },
+    /// 1分钟分时 MACD 低位金叉或高位死叉
+    #[serde(rename_all = "camelCase")]
+    IntradayMacdCross {
+        code: String,
+        is_golden: bool,
+        price: f64,
+        change_pct: f64,
+        bias_pct: f64,
+        pullback_pct: f64,
+        #[serde(default)]
+        index_resonant: bool,
+    },
 }
 
 impl CrossingEvent {
@@ -201,6 +213,7 @@ impl CrossingEvent {
             CrossingEvent::VolumeBurst { code, .. } => code,
             CrossingEvent::LimitBoard { code, .. } => code,
             CrossingEvent::IndexMilestone { code, .. } => code,
+            CrossingEvent::IntradayMacdCross { code, .. } => code,
         }
     }
 
@@ -213,6 +226,7 @@ impl CrossingEvent {
             CrossingEvent::LimitBoard { price, .. } => Some(*price),
             CrossingEvent::PriceLine { price, .. } => Some(*price),
             CrossingEvent::IndexMilestone { price, .. } => Some(*price),
+            CrossingEvent::IntradayMacdCross { price, .. } => Some(*price),
             CrossingEvent::AlertPct { .. } => None,
         }
     }

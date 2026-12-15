@@ -63,7 +63,7 @@ pub(super) fn record_error(app: &AppHandle, message: &str) {
 /// Fire a desktop notification for a crossing event.
 ///
 /// Suppressed during the call auction and pre-trade silence by the caller.
-pub(super) fn spawn_system_notification(app: &AppHandle, notif: &AlertNotification) {
+pub(crate) fn spawn_system_notification(app: &AppHandle, notif: &AlertNotification) {
     let mut n = notify_rust::Notification::new();
     n.summary("股市异动");
     n.body(&notif.message);

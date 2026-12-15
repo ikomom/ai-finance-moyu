@@ -3,7 +3,7 @@
 //!
 //! Split from `engine.rs` and `commands/portfolio.rs` to keep files <= 300 lines (AGENTS.md §11).
 
-use super::types::{AssetClass, PortfolioPosition, TradeAction, TradeOrder, TradeRecord, TradeRecordStatus};
+use super::types::{PortfolioPosition, TradeAction, TradeOrder, TradeRecord, TradeRecordStatus};
 
 /// Compute available shares that can be sold today under A-share rules.
 ///
@@ -14,24 +14,21 @@ pub fn calculate_available_shares(
     trades: &[TradeRecord],
     today: &str,
 ) -> u32 {
-    let asset_class = AssetClass::from_code(&pos.code);
-    match asset_class {
-        AssetClass::Stock => {
-            let today_bought: u32 = trades
-                .iter()
-                .filter(|t| {
-                    t.broker_id == pos.broker_id
-                        && t.code == pos.code
-                        && t.action == TradeAction::Buy
-                        && t.status == TradeRecordStatus::Filled
-                        && t.timestamp.starts_with(today)
-                })
-                .map(|t| t.shares)
-                .sum();
-            pos.shares.saturating_sub(today_bought)
-        }
-        AssetClass::Etf | AssetClass::ConvertibleBond => pos.shares,
+    if crate::swing_engine::rules::is_t0_security(&pos.code, crate::swing_engine::SettlementOverride::Auto) {
+        return pos.shares;
     }
+    let today_bought: u32 = trades
+        .iter()
+        .filter(|t| {
+            t.broker_id == pos.broker_id
+                && t.code == pos.code
+                && t.action == TradeAction::Buy
+                && t.status == TradeRecordStatus::Filled
+                && t.timestamp.starts_with(today)
+        })
+        .map(|t| t.shares)
+        .sum();
+    pos.shares.saturating_sub(today_bought)
 }
 
 /// Check if current time is within continuous trading hours.
@@ -104,11 +101,7 @@ pub fn validate_order_boundaries(
                 .map(|p| p.shares)
                 .sum();
 
-            let asset_class = AssetClass::from_code(&order.code);
-            let base_avail = match asset_class {
-                AssetClass::Stock => calculate_available_shares(pos, trades, &today),
-                AssetClass::Etf | AssetClass::ConvertibleBond => pos.shares,
-            };
+            let base_avail = calculate_available_shares(pos, trades, &today);
             let avail = base_avail.saturating_sub(pending_sell);
             if order.shares > avail {
                 return Err(format!(

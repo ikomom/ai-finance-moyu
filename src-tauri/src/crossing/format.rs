@@ -73,6 +73,13 @@ impl CrossingEvent {
                 MilestoneTone::Breakdown => format!("📉跌破{milestone:.0}点"),
                 MilestoneTone::PullbackLoss => format!("⚠️回落失守{milestone:.0}点"),
             },
+            CrossingEvent::IntradayMacdCross { is_golden, change_pct, .. } => {
+                if *is_golden {
+                    format!("📈低位金叉({change_pct:+.2}%)")
+                } else {
+                    format!("📉高位死叉({change_pct:+.2}%)")
+                }
+            }
         }
     }
 
@@ -183,6 +190,22 @@ impl CrossingEvent {
                     format!("{name} ⚠️ 回落失守 {milestone:.0} 点关口！现报 {price:.2} ({change_pct:+.2}%)")
                 }
             },
+            CrossingEvent::IntradayMacdCross {
+                is_golden,
+                price,
+                change_pct,
+                bias_pct,
+                pullback_pct,
+                index_resonant,
+                ..
+            } => {
+                let tag = if *index_resonant { "(指数共振)" } else { "" };
+                if *is_golden {
+                    format!("{name} 📈 分时低位金叉{tag}！偏离均线 {bias_pct:+.2}%，现价 {price:.2} ({change_pct:+.2}%)")
+                } else {
+                    format!("{name} 📉 分时高位死叉{tag}！自高点回落 -{pullback_pct:.2}%，现价 {price:.2} ({change_pct:+.2}%)")
+                }
+            }
         }
     }
 }

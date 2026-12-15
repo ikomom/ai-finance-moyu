@@ -4,6 +4,7 @@
 
 import type { Config, DockState, MarketOverview, TrendSignal } from './config'
 import type { PendingOrder, PortfolioPosition, TradeRecord } from './portfolio'
+import type { SwingSignal } from './swing'
 
 
 export interface Quote {
@@ -161,6 +162,7 @@ export interface Snapshot {
   pendingOrders?: PendingOrder[]
   trades?: TradeRecord[]
   positions?: PortfolioPosition[]
+  swingSignals?: Record<string, SwingSignal>
 }
 /** A structured row from the backend ring buffer (`logger::LogEntry`). */
 export interface LogEntry {

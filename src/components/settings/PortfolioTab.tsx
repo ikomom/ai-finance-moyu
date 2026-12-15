@@ -13,6 +13,7 @@ import { PortfolioStatsGrid } from './PortfolioStatsGrid'
 import { PortfolioBrokerBar } from './PortfolioBrokerBar'
 import { PortfolioAccountModal } from './PortfolioAccountModal'
 import { PortfolioTransferModal } from './PortfolioTransferModal'
+import { SwingReportPanel } from '../swing/SwingReportPanel'
 import { useSettings } from './SettingsContext'
 
 export function PortfolioTab() {
@@ -239,6 +240,10 @@ export function PortfolioTab() {
           onResetBroker={handleResetBroker}
           onDeleteBroker={handleDeleteBroker}
         />
+
+        <Show when={currentBroker()?.id === 'auto_swing'}>
+          <SwingReportPanel />
+        </Show>
 
         <div class="portfolio-table-section">
           <div class="portfolio-subtabs">
