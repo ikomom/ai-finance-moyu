@@ -16,33 +16,45 @@ export interface PriceLine {
 
 export type IndicatorPreset = 'ultra_short' | 'classic' | 'swing' | 'custom'
 export type StockIndicatorMode = 'inherit' | IndicatorPreset
+export type MainOverlayMode = 'ma' | 'expma'
 
 export interface IndicatorConfig {
   preset: IndicatorPreset
   ma: [number, number, number]
   macd: [number, number, number]
+  mainOverlay?: MainOverlayMode
+  expma?: [number, number]
 }
 
 export const INDICATOR_PRESETS: Record<
   Exclude<IndicatorPreset, 'custom'>,
-  { ma: [number, number, number]; macd: [number, number, number]; label: string; shortLabel: string }
+  {
+    ma: [number, number, number]
+    expma: [number, number]
+    macd: [number, number, number]
+    label: string
+    shortLabel: string
+  }
 > = {
   ultra_short: {
-    label: '极速超短 (MA 3/5/10 · MACD 6/13/5)',
+    label: '极速超短 (MA 3/5/10 · EXP 5/20 · MACD 6/13/5)',
     shortLabel: '极速超短',
     ma: [3, 5, 10],
+    expma: [5, 20],
     macd: [6, 13, 5],
   },
   classic: {
-    label: '经典短线 (MA 5/10/20 · MACD 12/26/9)',
+    label: '经典短线 (MA 5/10/20 · EXP 12/50 · MACD 12/26/9)',
     shortLabel: '经典短线',
     ma: [5, 10, 20],
+    expma: [12, 50],
     macd: [12, 26, 9],
   },
   swing: {
-    label: '中线波段 (MA 10/30/60 · MACD 19/39/9)',
+    label: '中线波段 (MA 10/30/60 · EXP 12/60 · MACD 19/39/9)',
     shortLabel: '中线波段',
     ma: [10, 30, 60],
+    expma: [12, 60],
     macd: [19, 39, 9],
   },
 }
@@ -66,6 +78,7 @@ export interface WatchItem {
   /** Indicator mode override: 'inherit' | 'ultra_short' | 'classic' | 'swing' | 'custom' */
   indicatorMode?: StockIndicatorMode | null
   customMa?: [number, number, number] | null
+  customExpma?: [number, number] | null
   customMacd?: [number, number, number] | null
   /** Assigned group ID (e.g. 'default' or custom) */
   group?: string | null

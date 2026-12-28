@@ -7,7 +7,7 @@ import {
   type Quote,
   type TradeRecord,
 } from '../types'
-import { computeKLineMacd, computeKLineMovingAverages } from '../utils/indicators'
+import { computeKLineExpma, computeKLineMacd, computeKLineMovingAverages } from '../utils/indicators'
 import { drawKline } from './klineDraw'
 
 
@@ -19,20 +19,19 @@ export interface KlineCanvasProps {
   compact?: boolean
   trades?: TradeRecord[]
   subchartMode?: 'vol' | 'macd'
+  overlayMode?: 'ma' | 'expma'
   maPeriods?: [number, number, number]
+  expmaPeriods?: [number, number]
   macdParams?: [number, number, number]
   period?: string
   drillableDates?: string[]
+  onToggleOverlayMode?: () => void
   onHoverBar?: (
     bar: KLineBar | null,
     extra?: {
-      ma5?: number | null
-      ma10?: number | null
-      ma20?: number | null
-      dif?: number | null
-      dea?: number | null
-      macd?: number | null
-      chgPct?: number | null
+      ma5?: number | null; ma10?: number | null; ma20?: number | null
+      exp1?: number | null; exp2?: number | null
+      dif?: number | null; dea?: number | null; macd?: number | null; chgPct?: number | null
     } | null
   ) => void
   onSelectBar?: (bar: KLineBar) => void
@@ -49,6 +48,9 @@ export function KlineCanvas(props: KlineCanvasProps) {
   const [isDragging, setIsDragging] = createSignal(false)
   let dragStartX = 0
   let dragStartOffset = 0
+  let didDrag = false
+  const isLegendHit = (relX: number, relY: number, padL: number) =>
+    !!props.onToggleOverlayMode && relY >= 0 && relY <= 16 && relX >= padL && relX <= padL + 165
 
   // Combine historical bars with intraday dynamic quote for the latest trading day
   const effectiveBars = (): KLineBar[] => {
@@ -67,7 +69,11 @@ export function KlineCanvas(props: KlineCanvasProps) {
     const last = raw[raw.length - 1]
     // Intraday minute series bars have time components (e.g. "2026-10-30 14:30") and should not be merged with daily quote
     if (last.date.includes(' ') || last.date.includes(':')) {
-      return raw
+      const list = raw.map((b) => ({ ...b }))
+      computeKLineMovingAverages(list, props.maPeriods)
+      computeKLineExpma(list, props.expmaPeriods)
+      computeKLineMacd(list, props.macdParams)
+      return list
     }
     const list = [...raw]
 
@@ -99,8 +105,9 @@ export function KlineCanvas(props: KlineCanvasProps) {
       })
     }
 
-    // Recalculate moving averages and MACD using configured periods
+    // Recalculate moving averages, EXPMA and MACD using configured periods
     computeKLineMovingAverages(list, props.maPeriods)
+    computeKLineExpma(list, props.expmaPeriods)
     computeKLineMacd(list, props.macdParams)
 
     return list
@@ -132,6 +139,7 @@ export function KlineCanvas(props: KlineCanvasProps) {
   const handleMouseDown = (e: MouseEvent) => {
     if (e.button !== 0) return
     setIsDragging(true)
+    didDrag = false
     dragStartX = e.clientX
     dragStartOffset = offsetRight()
   }
@@ -141,6 +149,7 @@ export function KlineCanvas(props: KlineCanvasProps) {
     if (!canvas) return
     const rect = canvas.getBoundingClientRect()
     const relX = e.clientX - rect.left
+    const relY = e.clientY - rect.top
 
     const padL = props.compact ? 4 : 6
     const padR = props.compact ? 36 : 42
@@ -148,6 +157,7 @@ export function KlineCanvas(props: KlineCanvasProps) {
 
     if (isDragging()) {
       const dx = e.clientX - dragStartX
+      if (Math.abs(dx) > 4) didDrag = true
       const allBars = effectiveBars()
       const total = allBars.length
       const count = visibleCount()
@@ -185,6 +195,8 @@ export function KlineCanvas(props: KlineCanvasProps) {
           ma5: bar.ma5,
           ma10: bar.ma10,
           ma20: bar.ma20,
+          exp1: bar.exp1,
+          exp2: bar.exp2,
           dif: bar.dif,
           dea: bar.dea,
           macd: bar.macd,
@@ -195,7 +207,7 @@ export function KlineCanvas(props: KlineCanvasProps) {
       const isDay = !props.period || props.period === 'day'
       const bDate = bar.date ? bar.date.replace(/-/g, '').slice(0, 8) : ''
       const isDrillable = isDay && !!props.drillableDates?.some((d) => d.replace(/-/g, '').slice(0, 8) === bDate)
-      canvas.style.cursor = isDrillable && props.onSelectBar ? 'pointer' : 'crosshair'
+      canvas.style.cursor = isLegendHit(relX, relY, padL) || (isDrillable && props.onSelectBar) ? 'pointer' : 'crosshair'
     } else {
       canvas.style.cursor = 'crosshair'
       setHoveredIndex(null)
@@ -214,7 +226,14 @@ export function KlineCanvas(props: KlineCanvasProps) {
     if (props.onHoverBar) props.onHoverBar(null, null)
   }
 
-  const handleClick = (_e: MouseEvent) => {
+  const handleClick = (e: MouseEvent) => {
+    if (didDrag) return
+    const rect = canvasRef?.getBoundingClientRect()
+    const padL = props.compact ? 4 : 6
+    if (rect && isLegendHit(e.clientX - rect.left, e.clientY - rect.top, padL)) {
+      props.onToggleOverlayMode?.()
+      return
+    }
     if (!props.onSelectBar) return
     const isDay = !props.period || props.period === 'day'
     if (!isDay) return
@@ -242,6 +261,8 @@ export function KlineCanvas(props: KlineCanvasProps) {
     props.quote?.volume
     props.costPrice
     props.subchartMode
+    props.overlayMode
+    props.expmaPeriods
     visibleCount()
     offsetRight()
     hoveredIndex()

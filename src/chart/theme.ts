@@ -16,6 +16,10 @@ export function getChartTheme() {
       avg: '#2563eb',
       indexWhite: '#1e293b',
       indexYellow: '#d97706',
+      expFast: '#d97706',
+      expSlow: '#7c3aed',
+      legendBadgeBg: 'rgba(15, 23, 42, 0.08)',
+      legendBadgeText: '#0f172a',
       font: FONT,
     }
   }
@@ -31,6 +35,10 @@ export function getChartTheme() {
       avg: '#00e5ff',
       indexWhite: '#f8fafc',
       indexYellow: '#facc15',
+      expFast: '#fbbf24',
+      expSlow: '#a855f7',
+      legendBadgeBg: 'rgba(255, 255, 255, 0.10)',
+      legendBadgeText: '#f8fafc',
       font: FONT,
     }
   }
@@ -46,6 +54,10 @@ export function getChartTheme() {
       avg: '#0ea5e9',
       indexWhite: '#f8fafc',
       indexYellow: '#fbbf24',
+      expFast: '#fbbf24',
+      expSlow: '#a855f7',
+      legendBadgeBg: 'rgba(255, 255, 255, 0.10)',
+      legendBadgeText: '#f8fafc',
       font: FONT,
     }
   }
@@ -60,6 +72,10 @@ export function getChartTheme() {
     avg: AVG,
     indexWhite: '#f8fafc',
     indexYellow: '#eab308',
+    expFast: '#fbbf24',
+    expSlow: '#a855f7',
+    legendBadgeBg: 'rgba(255, 255, 255, 0.10)',
+    legendBadgeText: '#f8fafc',
     font: FONT,
   }
 }

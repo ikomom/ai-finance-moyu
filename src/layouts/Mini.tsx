@@ -9,6 +9,7 @@ import { MiniEmpty } from './MiniEmpty'
 import { PillTabs } from '../components/PillTabs'
 import { GroupDropdown } from '../components/watch/GroupDropdown'
 import { useHistoryDrill } from './useHistoryDrill'
+import { useMainOverlayMode } from '../hooks/useMainOverlayMode'
 import { useSubchartMode } from '../hooks/useSubchartMode'
 import { ALL_GROUP_ID, filterQuotesByGroup, filterWatchlistByGroup } from '../services/watchlistGroups'
 import { miniModeOverride, selectMiniStock, selectedIndex, setActiveMiniMode, setMiniModeOverride, setSelected, snapshot } from '../store'
@@ -64,6 +65,7 @@ export function Mini(props: { flash: boolean }) {
   const [multiTrendLoading, setMultiTrendLoading] = createSignal(false)
   const [diskDatesCache, setDiskDatesCache] = createSignal<Record<string, string[]>>({})
   const { subchartMode, setSubchartMode: toggleSubchartMode } = useSubchartMode()
+  const { overlayMode, toggleOverlayMode } = useMainOverlayMode(() => s()?.config?.indicatorConfig?.mainOverlay)
 
   const handleSelectPeriod = (p: KlinePeriod) => {
     drill.clearHistoryDrill()
@@ -237,6 +239,8 @@ export function Mini(props: { flash: boolean }) {
             kline={kline}
             indicatorParams={indicatorParams}
             subchartMode={subchartMode}
+            overlayMode={overlayMode}
+            onToggleOverlayMode={toggleOverlayMode}
             onToggleSubchart={() => toggleSubchartMode(subchartMode() === 'macd' ? 'vol' : 'macd')}
             onSelectMode={(m) => {
               drill.clearHistoryDrill()

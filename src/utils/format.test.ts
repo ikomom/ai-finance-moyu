@@ -105,7 +105,9 @@ describe('indicator parameter resolution', () => {
   it('falls back to the classic preset', () => {
     expect(resolveIndicatorParams(null, null)).toEqual({
       ma: [5, 10, 20],
+      expma: [12, 50],
       macd: [12, 26, 9],
+      mainOverlay: 'ma',
     })
   })
 
@@ -123,7 +125,9 @@ describe('indicator parameter resolution', () => {
     }
     expect(resolveIndicatorParams(item, global)).toEqual({
       ma: [3, 7, 21],
+      expma: [12, 50],
       macd: [6, 13, 5],
+      mainOverlay: 'ma',
     })
   })
 })

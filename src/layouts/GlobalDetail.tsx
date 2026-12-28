@@ -57,6 +57,8 @@ export interface GlobalDetailProps {
   preClose: Accessor<number>
   loading: Accessor<boolean>
   subchartMode: Accessor<'vol' | 'macd'>
+  overlayMode?: Accessor<'ma' | 'expma'>
+  onToggleOverlayMode?: () => void
   klinePeriod: Accessor<KlinePeriod>
   onSelectPeriod: (period: KlinePeriod) => void
   onReloadTrend: () => void
@@ -177,6 +179,8 @@ export function GlobalDetail(props: GlobalDetailProps) {
                     kline={kline()}
                     quote={props.quote()}
                     subchartMode={subchartMode()}
+                    overlayMode={props.overlayMode?.()}
+                    onToggleOverlayMode={props.onToggleOverlayMode}
                     onHoverBar={(bar, extra) => props.onHoverBar(bar, extra)}
                   />
                 </Show>

@@ -196,34 +196,65 @@ export function computeKLineLevels(
   }
 }
 
+export { computeKLineExpma, diagnoseExpma, type ExpmaDiagnosis } from './expma'
+
 export function resolveIndicatorParams(
   item?: import('../types').WatchItem | null,
   global?: import('../types').IndicatorConfig | null
-): { ma: [number, number, number]; macd: [number, number, number] } {
+): {
+  ma: [number, number, number]
+  expma: [number, number]
+  macd: [number, number, number]
+  mainOverlay: import('../types').MainOverlayMode
+} {
   const presets = {
-    ultra_short: { ma: [3, 5, 10] as [number, number, number], macd: [6, 13, 5] as [number, number, number] },
-    classic: { ma: [5, 10, 20] as [number, number, number], macd: [12, 26, 9] as [number, number, number] },
-    swing: { ma: [10, 20, 60] as [number, number, number], macd: [12, 26, 9] as [number, number, number] },
+    ultra_short: {
+      ma: [3, 5, 10] as [number, number, number],
+      expma: [5, 20] as [number, number],
+      macd: [6, 13, 5] as [number, number, number],
+    },
+    classic: {
+      ma: [5, 10, 20] as [number, number, number],
+      expma: [12, 50] as [number, number],
+      macd: [12, 26, 9] as [number, number, number],
+    },
+    swing: {
+      ma: [10, 30, 60] as [number, number, number],
+      expma: [12, 60] as [number, number],
+      macd: [19, 39, 9] as [number, number, number],
+    },
   }
-  const effectiveGlobal = global ?? { preset: 'classic', ma: [5, 10, 20], macd: [12, 26, 9] }
+  const effectiveGlobal = global ?? {
+    preset: 'classic' as const,
+    ma: [5, 10, 20] as [number, number, number],
+    expma: [12, 50] as [number, number],
+    macd: [12, 26, 9] as [number, number, number],
+    mainOverlay: 'ma' as const,
+  }
+  const mainOverlay: import('../types').MainOverlayMode =
+    effectiveGlobal.mainOverlay === 'expma' ? 'expma' : 'ma'
   const mode = item?.indicatorMode ?? 'inherit'
 
-  if (mode === 'ultra_short') return presets.ultra_short
-  if (mode === 'classic') return presets.classic
-  if (mode === 'swing') return presets.swing
+  if (mode === 'ultra_short') return { ...presets.ultra_short, mainOverlay }
+  if (mode === 'classic') return { ...presets.classic, mainOverlay }
+  if (mode === 'swing') return { ...presets.swing, mainOverlay }
   if (mode === 'custom') {
     return {
       ma: item?.customMa ?? effectiveGlobal.ma ?? [5, 10, 20],
+      expma: item?.customExpma ?? effectiveGlobal.expma ?? [12, 50],
       macd: item?.customMacd ?? effectiveGlobal.macd ?? [12, 26, 9],
+      mainOverlay,
     }
   }
-  if (effectiveGlobal.preset === 'ultra_short') return presets.ultra_short
-  if (effectiveGlobal.preset === 'swing') return presets.swing
+  if (effectiveGlobal.preset === 'ultra_short') return { ...presets.ultra_short, mainOverlay }
+  if (effectiveGlobal.preset === 'swing') return { ...presets.swing, mainOverlay }
   if (effectiveGlobal.preset === 'custom') {
     return {
       ma: effectiveGlobal.ma ?? [5, 10, 20],
+      expma: effectiveGlobal.expma ?? [12, 50],
       macd: effectiveGlobal.macd ?? [12, 26, 9],
+      mainOverlay,
     }
   }
-  return presets.classic
+  return { ...presets.classic, mainOverlay }
 }

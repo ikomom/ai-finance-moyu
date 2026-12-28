@@ -43,11 +43,12 @@ export type MiniMode = 'trend' | 'five_day' | 'kline' | 'auction'
 
 export interface MiniIndicatorParams {
   ma: [number, number, number]
+  expma: [number, number]
   macd: [number, number, number]
 }
 
 export type KbarExtra = {
-  ma5?: number | null; ma10?: number | null; ma20?: number | null;
+  ma5?: number | null; ma10?: number | null; ma20?: number | null; exp1?: number | null; exp2?: number | null;
   dif?: number | null; dea?: number | null; macd?: number | null; chgPct?: number | null;
 } | null
 
@@ -68,6 +69,7 @@ export interface MiniBodyProps {
   quote: Accessor<Quote>; item: Accessor<WatchItem | undefined>; snapshot: Accessor<Snapshot>
   activeMode: Accessor<MiniMode>; isIndex: Accessor<boolean>; kline: Accessor<KLineData | null | undefined>
   indicatorParams: Accessor<MiniIndicatorParams>; subchartMode: Accessor<'vol' | 'macd'>
+  overlayMode?: Accessor<'ma' | 'expma'>; onToggleOverlayMode?: () => void
   onToggleSubchart: () => void; onSelectMode: (mode: MiniMode) => void
   klinePeriod?: Accessor<KlinePeriod>; onSelectPeriod?: (period: KlinePeriod) => void
   multiDayTrend?: Accessor<MultiDayTrend | null | undefined>; historyDrillDay?: Accessor<DayTrend | null>
@@ -83,12 +85,8 @@ export function MiniBody(props: MiniBodyProps) {
   const isIndex = props.isIndex, kline = props.kline, indicatorParams = props.indicatorParams
   const subchartMode = props.subchartMode, toggleSubchartMode = props.onToggleSubchart, setManualMode = props.onSelectMode
   const { point: hoveredPoint, setPoint: setHoveredPoint, pointExtra: hoveredPointExtra, setPointExtra: setHoveredPointExtra, auctionPoint: hoveredAuctionPoint, kbar: hoveredKBar, setKbar: setHoveredKBar, kbarExtra: hoveredKExtra, setKbarExtra: setHoveredKExtra } = props.hover
-
   const { cost, shares, pnl, clearedPnl, trend, auction, stats, activePrice, activePct, hoverTime, hoverExtra } =
-    createMiniDerived({
-      quote: q, item, snapshot: s, activeMode, subchartMode, historyDrillDay: props.historyDrillDay,
-      hoveredPoint, hoveredPointExtra, hoveredAuctionPoint, hoveredKBar, hoveredKExtra,
-    })
+    createMiniDerived({ quote: q, item, snapshot: s, activeMode, subchartMode, historyDrillDay: props.historyDrillDay, hoveredPoint, hoveredPointExtra, hoveredAuctionPoint, hoveredKBar, hoveredKExtra })
 
   const isAuctionSession = () => ['CallAuctionCancelable', 'CallAuctionLocked', 'PreTrade'].includes(s().status?.session ?? '')
   const currentTrades = () => (!s().config.enablePortfolio || isIndex()) ? [] : (s().trades ?? []).filter((t) => t.code === q().code)
@@ -121,7 +119,7 @@ export function MiniBody(props: MiniBodyProps) {
             fallback={
               <>
                 <Show when={activeMode() === 'kline'}>
-                  <KLineBadge kline={kline()} quote={q()} snapshot={s()} />
+                  <KLineBadge kline={kline()} quote={q()} snapshot={s()} expmaPeriods={indicatorParams().expma} />
                 </Show>
                 <Show when={activeMode() !== 'kline' && isIndex()}>
                   <IndexBadge quote={q()} overview={s().marketOverview} signal={s().trendSignals?.[q().code]} />
@@ -253,8 +251,11 @@ export function MiniBody(props: MiniBodyProps) {
               priceLines={item()?.priceLines ?? []}
               trades={currentTrades()}
               subchartMode={subchartMode()}
+              overlayMode={props.overlayMode?.()}
               maPeriods={indicatorParams().ma}
+              expmaPeriods={indicatorParams().expma}
               macdParams={indicatorParams().macd}
+              onToggleOverlayMode={props.onToggleOverlayMode}
               period={props.klinePeriod?.()}
               drillableDates={props.drillableDates?.() ?? props.multiDayTrend?.()?.days.map((d) => d.date.replace(/-/g, '').slice(0, 8)) ?? []}
               onHoverBar={(bar, extra) => { setHoveredKBar(bar); setHoveredKExtra(extra ?? null) }}

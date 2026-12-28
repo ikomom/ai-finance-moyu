@@ -18,8 +18,10 @@ import { fmtPrice, fmtVol, type KLineBar, type PriceLine, type Quote, type Trade
 export interface KlineDrawProps {
   compact?: boolean
   subchartMode?: 'vol' | 'macd'
+  overlayMode?: 'ma' | 'expma'
   macdParams?: [number, number, number]
   maPeriods?: [number, number, number]
+  expmaPeriods?: [number, number]
   costPrice?: number | null
   priceLines?: PriceLine[]
   trades?: TradeRecord[]
@@ -29,6 +31,7 @@ export interface KlineDrawProps {
 
 export interface KlineHoverExtra {
   ma5?: number | null; ma10?: number | null; ma20?: number | null
+  exp1?: number | null; exp2?: number | null
   dif?: number | null; dea?: number | null; macd?: number | null; chgPct?: number | null
 }
 
@@ -106,20 +109,14 @@ export function drawKline(ctxIn: KlineDrawContext): void {
     let maxP = -Infinity
     let maxV = 0
 
+    const isExpma = props.overlayMode === 'expma'
     for (const b of slice) {
       if (b.low < minP) minP = b.low
       if (b.high > maxP) maxP = b.high
-      if (b.ma5 != null) {
-        if (b.ma5 < minP) minP = b.ma5
-        if (b.ma5 > maxP) maxP = b.ma5
-      }
-      if (b.ma10 != null) {
-        if (b.ma10 < minP) minP = b.ma10
-        if (b.ma10 > maxP) maxP = b.ma10
-      }
-      if (b.ma20 != null) {
-        if (b.ma20 < minP) minP = b.ma20
-        if (b.ma20 > maxP) maxP = b.ma20
+      const overlays = isExpma ? [b.exp1, b.exp2] : [b.ma5, b.ma10, b.ma20]
+      for (const v of overlays) {
+        if (v != null && v < minP) minP = v
+        if (v != null && v > maxP) maxP = v
       }
       if (b.volume > maxV) maxV = b.volume
     }

@@ -46,6 +46,14 @@ pub(super) fn default_theme() -> String {
     "dark".to_string()
 }
 
+pub(super) fn default_main_overlay() -> String {
+    "ma".to_string()
+}
+
+pub(super) fn default_expma() -> [u32; 2] {
+    [12, 50]
+}
+
 /// Configurable switches for intraday real-time anomaly alerts.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -77,7 +85,7 @@ impl Default for AnomalyAlertConfig {
     }
 }
 
-/// Indicator strategy configuration (MA periods & MACD parameters).
+/// Indicator strategy configuration (MA periods, EXPMA periods & MACD parameters).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IndicatorConfig {
@@ -87,6 +95,12 @@ pub struct IndicatorConfig {
     pub ma: [u32; 3],
     /// MACD parameters: [fast, slow, signal], e.g. [12, 26, 9] or [6, 13, 5]
     pub macd: [u32; 3],
+    /// Default K-line main overlay mode: "ma" | "expma"
+    #[serde(default = "default_main_overlay")]
+    pub main_overlay: String,
+    /// EXPMA periods: [fast, slow], e.g. [12, 50] or [5, 20]
+    #[serde(default = "default_expma")]
+    pub expma: [u32; 2],
 }
 
 impl Default for IndicatorConfig {
@@ -95,6 +109,8 @@ impl Default for IndicatorConfig {
             preset: "classic".into(),
             ma: [5, 10, 20],
             macd: [12, 26, 9],
+            main_overlay: default_main_overlay(),
+            expma: default_expma(),
         }
     }
 }

@@ -4,6 +4,7 @@ import './Global.css'
 import { Grip } from '../components/Grip'
 import { PillTabs } from '../components/PillTabs'
 import { GlobalDetail } from './GlobalDetail'
+import { useMainOverlayMode } from '../hooks/useMainOverlayMode'
 import { useSubchartMode } from '../hooks/useSubchartMode'
 import { selectGlobalIndex, selectedGlobalIndex, setSelectedGlobalIndex, snapshot } from '../store'
 import {
@@ -55,6 +56,7 @@ export function Global(props: { flash: boolean }) {
   }
 
   const { subchartMode, setSubchartMode: toggleSubchartMode } = useSubchartMode()
+  const { overlayMode, toggleOverlayMode } = useMainOverlayMode(() => s()?.config?.indicatorConfig?.mainOverlay)
 
   // Hover states for Trend
   const [hoveredPoint, setHoveredPoint] = createSignal<TrendPoint | null>(null)
@@ -223,6 +225,8 @@ export function Global(props: { flash: boolean }) {
     preClose,
     loading: globalChart.loading,
     subchartMode,
+    overlayMode,
+    onToggleOverlayMode: toggleOverlayMode,
     klinePeriod: globalKlinePeriod,
     onSelectPeriod: handleSelectPeriod,
     onReloadTrend: () => globalChart.reload(),

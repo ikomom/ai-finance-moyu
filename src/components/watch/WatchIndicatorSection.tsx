@@ -22,9 +22,9 @@ export function WatchIndicatorSection(props: WatchIndicatorSectionProps) {
           }}
         >
           <option value="inherit">跟随全局设置 (默认)</option>
-          <option value="ultra_short">极速超短 (MA 3/5/10 · MACD 6/13/5)</option>
-          <option value="classic">经典短线 (MA 5/10/20 · MACD 12/26/9)</option>
-          <option value="swing">中线波段 (MA 10/30/60 · MACD 19/39/9)</option>
+          <option value="ultra_short">极速超短 (MA 3/5/10 · EXP 5/20 · MACD 6/13/5)</option>
+          <option value="classic">经典短线 (MA 5/10/20 · EXP 12/50 · MACD 12/26/9)</option>
+          <option value="swing">中线波段 (MA 10/30/60 · EXP 12/60 · MACD 19/39/9)</option>
           <option value="custom">自定义参数</option>
         </select>
       </div>
@@ -39,12 +39,13 @@ export function WatchIndicatorSection(props: WatchIndicatorSectionProps) {
               onClick={() => {
                 props.onUpdate({
                   customMa: [3, 5, 10],
+                  customExpma: [5, 20],
                   customMacd: [6, 13, 5],
                 })
                 props.onToast?.('已填入「极速超短」参数', 'ok')
               }}
             >
-              ⚡ 极速超短 (3/5/10 · 6/13/5)
+              ⚡ 极速超短 (3/5/10 · EXP 5/20 · 6/13/5)
             </button>
             <button
               type="button"
@@ -52,12 +53,13 @@ export function WatchIndicatorSection(props: WatchIndicatorSectionProps) {
               onClick={() => {
                 props.onUpdate({
                   customMa: [5, 10, 20],
+                  customExpma: [12, 50],
                   customMacd: [12, 26, 9],
                 })
                 props.onToast?.('已填入「经典短线」参数', 'ok')
               }}
             >
-              🎯 经典短线 (5/10/20 · 12/26/9)
+              🎯 经典短线 (5/10/20 · EXP 12/50 · 12/26/9)
             </button>
             <button
               type="button"
@@ -65,12 +67,13 @@ export function WatchIndicatorSection(props: WatchIndicatorSectionProps) {
               onClick={() => {
                 props.onUpdate({
                   customMa: [10, 30, 60],
+                  customExpma: [12, 60],
                   customMacd: [19, 39, 9],
                 })
                 props.onToast?.('已填入「中线波段」参数', 'ok')
               }}
             >
-              🌊 中线波段 (10/30/60 · 19/39/9)
+              🌊 中线波段 (10/30/60 · EXP 12/60 · 19/39/9)
             </button>
           </div>
           <div class="custom-group">
@@ -109,6 +112,33 @@ export function WatchIndicatorSection(props: WatchIndicatorSectionProps) {
                 const ma = props.item.customMa ? [...props.item.customMa] : [5, 10, 20]
                 ma[2] = v
                 props.onUpdate({ customMa: ma as [number, number, number] })
+              }}
+            />
+          </div>
+          <div class="custom-group">
+            <span class="custom-title">EXPMA (快/慢):</span>
+            <input
+              type="number"
+              min="1"
+              max="250"
+              value={props.item.customExpma?.[0] ?? 12}
+              onInput={(e) => {
+                const v = Math.max(1, Math.min(250, Number(e.currentTarget.value) || 12))
+                const expma = props.item.customExpma ? [...props.item.customExpma] : [12, 50]
+                expma[0] = v
+                props.onUpdate({ customExpma: expma as [number, number] })
+              }}
+            />
+            <input
+              type="number"
+              min="1"
+              max="250"
+              value={props.item.customExpma?.[1] ?? 50}
+              onInput={(e) => {
+                const v = Math.max(1, Math.min(250, Number(e.currentTarget.value) || 50))
+                const expma = props.item.customExpma ? [...props.item.customExpma] : [12, 50]
+                expma[1] = v
+                props.onUpdate({ customExpma: expma as [number, number] })
               }}
             />
           </div>

@@ -113,6 +113,8 @@ export interface KLineBar {
   ma5?: number | null
   ma10?: number | null
   ma20?: number | null
+  exp1?: number | null
+  exp2?: number | null
   dif?: number | null
   dea?: number | null
   macd?: number | null

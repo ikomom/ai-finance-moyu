@@ -247,6 +247,27 @@ pub fn compute_buy_shares(
     Ok(lots * 100)
 }
 
+/// Compute standard trailing EXPMA `(exp_fast, exp_slow)` from daily K-line bars.
+/// Returns `None` when the sample has fewer than `slow.max(fast).max(12)` bars so EXP50 is mature.
+pub fn compute_daily_expma(bars: &[KLineBar], fast: usize, slow: usize) -> Option<(f64, f64)> {
+    let min_len = slow.max(fast).max(12);
+    if bars.len() < min_len || fast == 0 || slow == 0 {
+        return None;
+    }
+    let k_fast = 2.0 / (fast as f64 + 1.0);
+    let k_slow = 2.0 / (slow as f64 + 1.0);
+    let mut ema_fast = bars[0].close;
+    let mut ema_slow = bars[0].close;
+    for b in &bars[1..] {
+        ema_fast = ema_fast * (1.0 - k_fast) + b.close * k_fast;
+        ema_slow = ema_slow * (1.0 - k_slow) + b.close * k_slow;
+    }
+    Some((
+        (ema_fast * 100.0).round() / 100.0,
+        (ema_slow * 100.0).round() / 100.0,
+    ))
+}
+
 /// Compute 100-share lot-aligned sell shares from available shares.
 pub fn compute_sell_shares(available_shares: u32, pct_tier: u8) -> u32 {
     if available_shares < 100 {

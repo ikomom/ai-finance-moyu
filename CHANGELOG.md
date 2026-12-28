@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.1] - 2026-12-28
+
+### 📈 新增 EXPMA 指数平滑均线与波段趋势过滤
+- **K 线主图一键秒切 MA / EXPMA**：
+  - 点击 K 线左上角均线标签（`MA⇄` / `EXP⇄`）即可在普通均线与 EXPMA 两条指数均线间即时切换，支持 15/30/60/120 分钟、日 K 与周 K 全周期及暗色/浅色双主题高对比配色。
+- **策略档位联动与自定义周期**：
+  - 在「设置 → 自选与指标」支持设置默认主图均线，三套策略档位自动联动 EXPMA 周期（极速超短 `5/20`、经典短线 `12/50`、中线波段 `12/60`），个股详情也支持独立自定义快慢线周期。
+- **K 线悬停诊断与波段雷达温和融合**：
+  - K 线诊断气泡新增 EXPMA 多空排列、金叉死叉及偏离支撑提示；
+  - 波段与做 T 雷达引入日线 EXP12/EXP50 温和趋势滤网：多头回踩快线支撑适度加分，空头有效跌破慢线降低低吸权重、提高反抽减仓倾向（不新增打扰弹窗）。
+
 ## [0.5.0] - 2026-12-15
 
 ### 🎯 全新「波段与做 T」策略雷达与独立自动跟单账户

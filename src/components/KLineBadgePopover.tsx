@@ -5,6 +5,7 @@
 import { Show } from 'solid-js'
 import { fmtPrice, fmtSigned, type KLineBar } from '../types'
 import type { StockDecisionResult } from '../types/aiDecision'
+import type { ExpmaDiagnosis } from '../utils/expma'
 
 export interface KLineBadgePopoverProps {
   ref?: (el: HTMLDivElement) => void
@@ -15,6 +16,7 @@ export interface KLineBadgePopoverProps {
   lastBar: KLineBar | null
   bias20: number | null
   bias5: number | null
+  expmaDiag?: ExpmaDiagnosis | null
   kdjStatus: string | null
   support: number | null
   resistance: number | null
@@ -104,6 +106,33 @@ export function KLineBadgePopover(props: KLineBadgePopoverProps) {
             </Show>
           </span>
         </div>
+
+        <Show when={props.expmaDiag}>
+          {(d) => (
+            <div class="checklist-row">
+              <span class="cl-label">EXPMA</span>
+              <span class="cl-val" title={d().hint}>
+                <span class={d().tone === 'bull' ? 'bull' : d().tone === 'bear' ? 'bear' : ''}>
+                  {d().status}
+                </span>
+                <span class="cl-sep">·</span>
+                <span class="font-mono">
+                  E{d().fastPeriod}:{fmtPrice(d().fast)}
+                </span>
+                <span
+                  class={`font-mono ${d().biasFastPct >= 0 ? 'bull' : 'bear'}`}
+                  style={{ 'margin-left': '3px' }}
+                >
+                  ({fmtSigned(d().biasFastPct)}%)
+                </span>
+                <span class="cl-sep">/</span>
+                <span class="font-mono">
+                  E{d().slowPeriod}:{fmtPrice(d().slow)}
+                </span>
+              </span>
+            </div>
+          )}
+        </Show>
 
         <div class="checklist-row">
           <span class="cl-label">日线KDJ</span>

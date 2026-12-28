@@ -5,6 +5,7 @@
 import { KLineBadgePopover } from './KLineBadgePopover'
 import { BaseBadge } from './badge'
 import { useAiDecision } from '../services/useAiDecision'
+import { diagnoseExpma } from '../utils/expma'
 import type { KLineData, Quote, Snapshot } from '../types'
 
 export interface KLineBadgeProps {
@@ -13,6 +14,7 @@ export interface KLineBadgeProps {
   snapshot?: Snapshot | null
   compact?: boolean
   showDetails?: boolean
+  expmaPeriods?: [number, number]
 }
 
 export function KLineBadge(props: KLineBadgeProps) {
@@ -140,6 +142,13 @@ export function KLineBadge(props: KLineBadgeProps) {
     return null
   }
 
+  const expmaDiag = () => {
+    const bars = k()?.bars
+    if (!bars || bars.length === 0) return null
+    const p = q()?.price ?? bars[bars.length - 1].close
+    return diagnoseExpma(bars, p, props.expmaPeriods ?? [12, 50])
+  }
+
   const tone = (): 'bull' | 'bear' | 'warn' | 'neutral' => {
     if (!isAiActive()) return badgeInfo().tone
     const act = aiResult()!.action.toLowerCase()
@@ -199,6 +208,7 @@ export function KLineBadge(props: KLineBadgeProps) {
           lastBar={lastBar()}
           bias20={bias20()}
           bias5={bias5()}
+          expmaDiag={expmaDiag()}
           kdjStatus={k()?.kdjStatus ?? null}
           support={k()?.support ?? null}
           resistance={k()?.resistance ?? null}

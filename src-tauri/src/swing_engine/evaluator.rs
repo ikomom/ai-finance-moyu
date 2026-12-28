@@ -6,7 +6,7 @@ use chrono::{NaiveDateTime, Timelike};
 use crate::market_overview::{MarketOverview, SectorLinkage};
 use crate::quote::{KLineBar, Quote};
 
-use super::rules::{compute_historical_context, futures_anchor_for, is_t0_security};
+use super::rules::{compute_daily_expma, compute_historical_context, futures_anchor_for, is_t0_security};
 use super::types::{SwingConfig, SwingMetricSnapshot, SwingSignal};
 
 /// Inputs needed to evaluate a single security without holding any state locks.
@@ -198,8 +198,20 @@ pub fn evaluate_swing(input: &SwingEvalInput<'_>) -> SwingSignal {
         tech_sell += 6;
     }
 
-    let buy_score = macro_buy_score + sec_buy + tech_buy;
-    let sell_score = macro_sell_score + sec_sell + tech_sell;
+    // Gentle daily EXP12/EXP50 trend filter (keeps Layer 3 capped at 50)
+    let mut expma_buy_note = String::new();
+    if let Some((exp12, exp50)) = compute_daily_expma(input.daily_bars, 12, 50) {
+        if exp12 > exp50 && price >= exp12 * 0.985 && price <= exp12 * 1.02 {
+            tech_buy = (tech_buy + 6).min(50);
+            expma_buy_note = format!("，多头回踩EXP12({exp12:.2})支撑");
+        } else if exp12 < exp50 && price < exp50 * 0.985 {
+            tech_buy = tech_buy.saturating_sub(6);
+            tech_sell = (tech_sell + 5).min(50);
+        }
+    }
+
+    let buy_score = macro_buy_score + sec_buy + tech_buy.min(50);
+    let sell_score = macro_sell_score + sec_sell + tech_sell.min(50);
 
     let make_sig = |action: &str, badge: &str, score: u8, pct: u8, m_line: String, s_line: String, t_line: String, block: Option<String>| SwingSignal {
         code: input.code.to_string(),
@@ -260,7 +272,7 @@ pub fn evaluate_swing(input: &SwingEvalInput<'_>) -> SwingSignal {
             let badge = if input.cfg.mode.includes_intraday_t() && input.total_shares >= 100 { "可低吸" } else { "波段买点" };
             return make_sig(
                 "buy", badge, buy_score, 30, macro_line_buy, sec_line_buy,
-                format!("处于近120日 {:.0}% 低位区，贴近支撑 {:.2}，60m KDJ J={k60_j:.0} 拐头企稳", hist.hist_pct_120, hist.support_20),
+                format!("处于近120日 {:.0}% 低位区，贴近支撑 {:.2}，60m KDJ J={k60_j:.0} 拐头企稳{expma_buy_note}", hist.hist_pct_120, hist.support_20),
                 None,
             );
         }

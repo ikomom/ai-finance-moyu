@@ -45,34 +45,32 @@ export function paintBarsAndOverlay(c: KlinePaint): void {
       )
     }
 
-    // 5. Moving Average Curves
-    const drawMA = (key: 'ma5' | 'ma10' | 'ma20', strokeColor: string) => {
+    // 5. Moving Average Curves (MA vs EXPMA)
+    const drawCurve = (key: 'ma5' | 'ma10' | 'ma20' | 'exp1' | 'exp2', strokeColor: string, lineWidth = 1.2) => {
       ctx.strokeStyle = strokeColor
-      ctx.lineWidth = 1.2
+      ctx.lineWidth = lineWidth
       ctx.beginPath()
       let started = false
-
       for (let i = 0; i < slice.length; i++) {
         const val = slice[i][key]
         if (val != null && Number.isFinite(val)) {
           const x = xOfIdx(i)
           const y = yOfPrice(val)
-          if (!started) {
-            ctx.moveTo(x, y)
-            started = true
-          } else {
-            ctx.lineTo(x, y)
-          }
+          if (!started) { ctx.moveTo(x, y); started = true } else { ctx.lineTo(x, y) }
         }
       }
-      if (started) {
-        ctx.stroke()
-      }
+      if (started) ctx.stroke()
     }
 
-    drawMA('ma5', COLOR_MA5)
-    drawMA('ma10', COLOR_MA10)
-    drawMA('ma20', COLOR_MA20)
+    const isExpma = props.overlayMode === 'expma'
+    if (isExpma) {
+      drawCurve('exp1', chartTheme.expFast, 1.4)
+      drawCurve('exp2', chartTheme.expSlow, 1.4)
+    } else {
+      drawCurve('ma5', COLOR_MA5)
+      drawCurve('ma10', COLOR_MA10)
+      drawCurve('ma20', COLOR_MA20)
+    }
 
     // Trade markers (B / S / T)
     paintKlineTradeMarkers({
@@ -112,31 +110,52 @@ export function paintBarsAndOverlay(c: KlinePaint): void {
     const activeBar = slice[activeIdx]
     const prevActiveBar = activeIdx > 0 ? slice[activeIdx - 1] : (startIdx > 0 ? allBars[startIdx - 1] : null)
 
-    // Render MA values on top legend
+    // Render clickable overlay switch pill + values on top legend
     ctx.font = FONT
     ctx.textAlign = 'left'
     ctx.textBaseline = 'middle'
     let lx = plotL + 2
     const ly = 7
 
-    const [p1, p2, p3] = props.maPeriods ?? [5, 10, 20]
+    const badgeTxt = isExpma ? 'EXP⇄' : 'MA⇄'
+    const badgeW = Math.ceil(ctx.measureText(badgeTxt).width) + 6
+    ctx.fillStyle = chartTheme.legendBadgeBg
+    ctx.fillRect(lx, 1, badgeW, 12)
+    ctx.fillStyle = chartTheme.legendBadgeText
+    ctx.fillText(badgeTxt, lx + 3, ly)
+    lx += badgeW + 6
 
-    if (activeBar.ma5 != null) {
-      ctx.fillStyle = COLOR_MA5
-      const txt = `MA${p1}:${activeBar.ma5.toFixed(2)}`
-      ctx.fillText(txt, lx, ly)
-      lx += ctx.measureText(txt).width + 8
-    }
-    if (activeBar.ma10 != null) {
-      ctx.fillStyle = COLOR_MA10
-      const txt = `MA${p2}:${activeBar.ma10.toFixed(2)}`
-      ctx.fillText(txt, lx, ly)
-      lx += ctx.measureText(txt).width + 8
-    }
-    if (activeBar.ma20 != null) {
-      ctx.fillStyle = COLOR_MA20
-      const txt = `MA${p3}:${activeBar.ma20.toFixed(2)}`
-      ctx.fillText(txt, lx, ly)
+    const [p1, p2, p3] = props.maPeriods ?? [5, 10, 20]
+    const [ep1, ep2] = props.expmaPeriods ?? [12, 50]
+
+    if (isExpma) {
+      if (activeBar.exp1 != null) {
+        ctx.fillStyle = chartTheme.expFast
+        const txt = `EXP${ep1}:${activeBar.exp1.toFixed(2)}`
+        ctx.fillText(txt, lx, ly)
+        lx += ctx.measureText(txt).width + 8
+      }
+      if (activeBar.exp2 != null) {
+        ctx.fillStyle = chartTheme.expSlow
+        ctx.fillText(`EXP${ep2}:${activeBar.exp2.toFixed(2)}`, lx, ly)
+      }
+    } else {
+      if (activeBar.ma5 != null) {
+        ctx.fillStyle = COLOR_MA5
+        const txt = `MA${p1}:${activeBar.ma5.toFixed(2)}`
+        ctx.fillText(txt, lx, ly)
+        lx += ctx.measureText(txt).width + 8
+      }
+      if (activeBar.ma10 != null) {
+        ctx.fillStyle = COLOR_MA10
+        const txt = `MA${p2}:${activeBar.ma10.toFixed(2)}`
+        ctx.fillText(txt, lx, ly)
+        lx += ctx.measureText(txt).width + 8
+      }
+      if (activeBar.ma20 != null) {
+        ctx.fillStyle = COLOR_MA20
+        ctx.fillText(`MA${p3}:${activeBar.ma20.toFixed(2)}`, lx, ly)
+      }
     }
 
     // Render Subchart legend: VOL vs MACD

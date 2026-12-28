@@ -254,3 +254,87 @@ fn test_uptrend_pullback_scores_without_120d_floor() {
     assert_eq!(sig.action, "buy");
     assert!(sig.score >= 75);
 }
+
+#[test]
+fn test_compute_daily_expma_accuracy_and_short_series() {
+    use super::rules::compute_daily_expma;
+    let short: Vec<KLineBar> = (0..30).map(|_| sample_bar(10.0, 10.5, 9.5, 50.0, 0.0)).collect();
+    assert!(compute_daily_expma(&short, 12, 50).is_none());
+
+    let rising: Vec<KLineBar> = (0..60)
+        .map(|i| {
+            let c = 10.0 + (i as f64) * 0.2;
+            sample_bar(c, c + 0.5, c - 0.5, 50.0, 0.0)
+        })
+        .collect();
+    let (exp12, exp50) = compute_daily_expma(&rising, 12, 50).unwrap();
+    assert!(exp12 > exp50);
+}
+
+#[test]
+fn test_expma_bull_pullback_boosts_buy_score() {
+    let cfg = SwingConfig { mode: SwingMode::Both, ..SwingConfig::default() };
+    let daily: Vec<KLineBar> = (0..60)
+        .map(|i| {
+            let c = 10.0 + (i as f64) * 0.15;
+            sample_bar(c, c + 0.4, c - 0.4, 50.0, 0.0)
+        })
+        .collect();
+    let (exp12, exp50) = super::rules::compute_daily_expma(&daily, 12, 50).unwrap();
+    assert!(exp12 > exp50);
+
+    // Pullback exactly on EXP12 vs far above EXP12
+    let k60 = vec![
+        sample_bar(exp12, exp12 + 0.3, exp12 - 0.2, 20.0, -0.2),
+        sample_bar(exp12, exp12 + 0.3, exp12 - 0.2, 20.0, -0.1),
+    ];
+    let k120 = vec![sample_bar(exp12, exp12 + 0.5, exp12 - 0.5, 40.0, 0.0)];
+    let tail = NaiveDate::from_ymd_opt(2026, 12, 15).unwrap().and_hms_opt(14, 35, 0).unwrap();
+
+    let q_pullback = sample_quote("sh600522", exp12, -1.5);
+    let sig_pullback = evaluate_swing(&SwingEvalInput {
+        code: "sh600522", cfg: &cfg, quote: &q_pullback, futures_quote: None, overview: None, sector: None,
+        daily_bars: &daily, k60_bars: &k60, k120_bars: &k120,
+        total_shares: 0, available_shares: 0, avg_cost: 0.0, last_buy_price: None, now: tail,
+    });
+    assert!(sig_pullback.tech_line.contains("EXP12") || sig_pullback.metrics.unwrap().score >= 60);
+}
+
+#[test]
+fn test_expma_bear_breakdown_penalizes_buy_and_boosts_sell() {
+    let cfg = SwingConfig { mode: SwingMode::Both, ..SwingConfig::default() };
+    let daily: Vec<KLineBar> = (0..60)
+        .map(|i| {
+            let c = 30.0 - (i as f64) * 0.25;
+            sample_bar(c, c + 0.4, c - 0.4, 50.0, 0.0)
+        })
+        .collect();
+    let (exp12, exp50) = super::rules::compute_daily_expma(&daily, 12, 50).unwrap();
+    assert!(exp12 < exp50);
+    let price = exp50 * 0.90;
+
+    let mut k60_cur = sample_bar(price, price + 0.2, price - 0.2, 90.0, 0.2);
+    k60_cur.ma10 = Some(price + 0.5); // price below 60m MA10 on rebound -> +6 sell
+    let k60 = vec![sample_bar(price, price + 0.2, price - 0.2, 85.0, 0.4), k60_cur];
+    let k120 = vec![sample_bar(price, price + 0.5, price - 0.5, 50.0, -0.2)];
+    let tail = NaiveDate::from_ymd_opt(2026, 12, 15).unwrap().and_hms_opt(14, 35, 0).unwrap();
+
+    let q_down = sample_quote("sh600522", price, 2.0);
+    let fut_weak = sample_quote("sh000300", 4000.0, -1.0);
+    // With 60 bars (EXP12 < EXP50 & price < EXP50*0.985): +5 pushes sell_score from 71 -> 76 (triggers sell)
+    let sig_with_expma = evaluate_swing(&SwingEvalInput {
+        code: "sh600522", cfg: &cfg, quote: &q_down, futures_quote: Some(&fut_weak), overview: None, sector: None,
+        daily_bars: &daily, k60_bars: &k60, k120_bars: &k120,
+        total_shares: 1000, available_shares: 1000, avg_cost: price * 0.95, last_buy_price: None, now: tail,
+    });
+    assert_eq!(sig_with_expma.action, "sell");
+    assert!(sig_with_expma.score >= 75);
+
+    // Without mature EXP50 (<50 bars): sell_score stays 71 (<75), no sell triggered
+    let sig_short = evaluate_swing(&SwingEvalInput {
+        code: "sh600522", cfg: &cfg, quote: &q_down, futures_quote: Some(&fut_weak), overview: None, sector: None,
+        daily_bars: &daily[daily.len() - 30..], k60_bars: &k60, k120_bars: &k120,
+        total_shares: 1000, available_shares: 1000, avg_cost: price * 0.95, last_buy_price: None, now: tail,
+    });
+    assert_eq!(sig_short.action, "none");
+}

@@ -24,7 +24,14 @@ export interface KlinePaint {
   volH: number
   /** Volume pane minus the label strip; both the VOL and MACD stages scale by it. */
   subPlotH: number
-  chartTheme: { axisText: string; grid: string }
+  chartTheme: {
+    axisText: string
+    grid: string
+    expFast: string
+    expSlow: string
+    legendBadgeBg: string
+    legendBadgeText: string
+  }
   xOfIdx: (i: number) => number
   yOfPrice: (p: number) => number
   yOfVol: (v: number) => number

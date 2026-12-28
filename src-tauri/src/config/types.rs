@@ -38,6 +38,8 @@ pub struct WatchItem {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub custom_ma: Option<[u32; 3]>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub custom_expma: Option<[u32; 2]>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub custom_macd: Option<[u32; 3]>,
     /// Optional assigned watchlist group ID (defaults to "default").
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -58,6 +60,7 @@ impl WatchItem {
             price_lines: Vec::new(),
             indicator_mode: None,
             custom_ma: None,
+            custom_expma: None,
             custom_macd: None,
             group: None,
             swing: None,
