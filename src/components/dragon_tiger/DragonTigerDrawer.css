@@ -201,20 +201,24 @@
 
 .lhb-energy-bar {
   position: relative;
-  height: 5px;
+  height: 6px;
   width: 100%;
   border-radius: 3px;
-  background: rgba(255, 255, 255, 0.08);
+  background: var(--surface-border-subtle, rgba(255, 255, 255, 0.08));
   display: flex;
-  overflow: hidden;
+  align-items: stretch;
+  gap: 2px;
+  overflow: visible;
 }
 
 .lhb-energy-segment {
   height: 100%;
+  border-radius: 3px;
   transition: width 0.3s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .lhb-energy-segment.buy {
   background: var(--color-up, #eb4d4b);
+  transform: translateY(0.5px);
 }
 .lhb-energy-segment.sell {
   background: var(--color-down, #2ecc71);
