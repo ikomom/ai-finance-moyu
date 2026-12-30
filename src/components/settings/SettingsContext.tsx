@@ -19,6 +19,7 @@ import type { Config, DataSource, Snapshot } from '../../types'
 
 export * from './settingsMeta'
 import type { TabKey } from './settingsMeta'
+import { useNewFeatureBadges } from './useNewFeatureBadges'
 import { createWatchlistActions } from './watchlistActions'
 
 import type { SettingsContextValue } from './settingsTypes'
@@ -60,6 +61,8 @@ export function SettingsProvider(props: { children: JSX.Element }) {
     },
     groups: [{ id: 'default', name: '默认自选' }],
     customSeats: [],
+    miniWheelMode: 'off',
+    miniShowSearch: true,
     window: { x: 0, y: 0, width: 320, height: 170 },
   })
 
@@ -83,7 +86,19 @@ export function SettingsProvider(props: { children: JSX.Element }) {
   const [hasIwenCaiKey, setHasIwenCaiKey] = createSignal(false)
   const [positions, setPositions] = createSignal<import('../../types/portfolio').PortfolioPosition[]>([])
 
-  const say = (text: string, kind: '' | 'ok' | 'bad' = '') => setMsg({ text, kind })
+  let msgTimer: ReturnType<typeof setTimeout> | undefined
+  const say = (text: string, kind: '' | 'ok' | 'bad' = '') => {
+    if (msgTimer) {
+      clearTimeout(msgTimer)
+      msgTimer = undefined
+    }
+    setMsg({ text, kind })
+    if (kind === 'ok' && text) {
+      msgTimer = setTimeout(() => {
+        setMsg({ text: '', kind: '' })
+      }, 4000)
+    }
+  }
 
   createEffect(() => {
     const theme = form.theme ?? 'dark'
@@ -243,6 +258,8 @@ export function SettingsProvider(props: { children: JSX.Element }) {
       .join(' · ')
   }
 
+  const { hasNewBadge, markTabSeen } = useNewFeatureBadges()
+
   const value: SettingsContextValue = {
     form,
     setForm,
@@ -252,6 +269,8 @@ export function SettingsProvider(props: { children: JSX.Element }) {
     positions,
     activeTab,
     setActiveTab,
+    hasNewBadge,
+    markTabSeen,
     msg,
     say,
     currentAppVersion,

@@ -154,11 +154,14 @@ export function PortfolioTab() {
   }
 
   return (
-    <div class="portfolio-tab">
+    <div class="tab-pane portfolio-tab">
+      <div class="seq-pane-head">
+        <h2 class="seq-pane-title">模拟账本</h2>
+      </div>
       <div class="portfolio-banner">
         <div class="banner-left">
-          <span class="banner-title">模拟投资与实盘复盘账本</span>
-          <span class="banner-desc">多券商资金隔离、自适应费率核算、加减仓成本摊薄与真实盈亏复盘</span>
+          <span class="banner-title">模拟投资与实盘复盘</span>
+          <span class="banner-desc">多券商隔离核算与真实盈亏复盘</span>
         </div>
         <div class="banner-right">
           <Show when={(summary()?.brokers.length ?? 0) > 0}>
@@ -173,21 +176,22 @@ export function PortfolioTab() {
               }}
               title={
                 summary()?.strictMode
-                  ? '当前为严格实盘模式（执行A股交易时间、股票T+1、涨跌停限制）。点击切换为自由沙盒模式。'
-                  : '当前为自由沙盒模式（放开交易时段与T+1限制）。点击恢复严格实盘模式。'
+                  ? '严格实盘模式（交易时间、T+1、涨跌停限制）。点击切换自由沙盒。'
+                  : '自由沙盒模式。点击恢复严格实盘。'
               }
             >
-              {summary()?.strictMode ? '🛡️ 严格实盘' : '⚡ 自由沙盒'}
+              {summary()?.strictMode ? '严格实盘' : '自由沙盒'}
             </button>
           </Show>
-          <label class="toggle-switch">
-            <input
-              type="checkbox"
-              checked={form.enablePortfolio ?? false}
-              onChange={(e) => handleTogglePortfolio(e.currentTarget.checked)}
-            />
-            <span class="slider" />
-          </label>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={form.enablePortfolio ?? false}
+            aria-label="启用模拟账本"
+            class="seq-switch"
+            classList={{ on: form.enablePortfolio ?? false }}
+            onClick={() => handleTogglePortfolio(!(form.enablePortfolio ?? false))}
+          />
         </div>
       </div>
 

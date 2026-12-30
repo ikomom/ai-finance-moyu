@@ -2,247 +2,147 @@ import { For } from 'solid-js'
 import { LAYOUTS, THEMES, VISIBILITIES, useSettings } from './SettingsContext'
 import './AppearanceTab.css'
 
+const SHORT_LAYOUT_LABELS: Record<string, string> = {
+  bar: '数字条',
+  mini: '迷你图',
+  list: '列表',
+  market: '大盘',
+  global: '全球',
+}
+
+const SHORT_VIS_LABELS: Record<string, string> = {
+  always: '常驻',
+  hover: '悬停展开',
+  dblclick: '双击展开',
+  hotkey: '仅热键',
+}
+
 export function AppearanceTab() {
   const { form, setForm, say, sizesText } = useSettings()
 
+  const activeTheme = () => form.theme ?? 'dark'
+  const activeLayoutDesc = () => LAYOUTS.find((l) => l.value === form.layout)?.desc ?? ''
+  const activeVisDesc = () => VISIBILITIES.find((v) => v.value === form.visibilityMode)?.desc ?? ''
+  const activeThemeDesc = () => THEMES.find((t) => t.value === activeTheme())?.desc ?? ''
+
   return (
     <div class="tab-pane">
-      {/* 1. 视觉皮肤预设 */}
-      <div class="card">
-        <div class="card-title-row">
-          <h2>
-            <span class="title-icon">🎨</span>
-            <span>全局视觉皮肤预设</span>
-          </h2>
-          <span class="card-badge highlight">实时无感生效</span>
-        </div>
-        <p class="hint">
-          点击即刻实时预览。设置面板与前台悬浮窗全部自适应同步，适配不同办公、交易与摸鱼环境。
-        </p>
+      <div class="seq-pane-head">
+        <h2 class="seq-pane-title">外观悬浮</h2>
+      </div>
 
-        <div class="theme-grid">
-          <For each={THEMES}>
-            {(theme) => {
-              const isActive = () => (form.theme ?? 'dark') === theme.value
-              return (
-                <div
-                  class="theme-card"
-                  classList={{ active: isActive() }}
+      {/* 1. 视觉与形态 */}
+      <div class="seq-inset-label">
+        <span>视觉与形态</span>
+      </div>
+      <div class="seq-inset-group">
+        <div class="seq-row stack-narrow">
+          <div class="seq-row-text">
+            <div class="seq-row-title">视觉主题</div>
+            <div class="seq-row-desc">{activeThemeDesc()}</div>
+          </div>
+          <div class="seq-seg" role="group" aria-label="视觉主题">
+            <For each={THEMES}>
+              {(theme) => (
+                <button
+                  type="button"
+                  classList={{ active: activeTheme() === theme.value }}
+                  aria-pressed={activeTheme() === theme.value}
                   onClick={() => {
                     setForm('theme', theme.value)
                     say(`已应用「${theme.name}」皮肤，点击下方保存即可持久化`, 'ok')
                   }}
                 >
-                  {/* Mini Preview Box */}
-                  <div
-                    class="theme-preview-box"
-                    style={{
-                      'background-color': theme.palette.bg,
-                      'border-color': theme.palette.border,
-                    }}
-                  >
-                    <div class="theme-preview-pill-row">
-                      <span
-                        class="theme-mini-chip"
-                        style={{
-                          background: `${theme.palette.up}22`,
-                          color: theme.palette.up,
-                          border: `1px solid ${theme.palette.up}55`,
-                        }}
-                      >
-                        +2.45%
-                      </span>
-                      <span
-                        class="theme-mini-chip"
-                        style={{
-                          background: `${theme.palette.down}22`,
-                          color: theme.palette.down,
-                          border: `1px solid ${theme.palette.down}55`,
-                        }}
-                      >
-                        -1.20%
-                      </span>
-                    </div>
+                  {theme.name}
+                </button>
+              )}
+            </For>
+          </div>
+        </div>
 
-                    <div
-                      class="theme-preview-body"
-                      style={{
-                        'background-color': theme.palette.card,
-                        'border-color': theme.palette.border,
-                      }}
-                    >
-                      <span
-                        class="theme-preview-symbol"
-                        style={{ color: theme.palette.text }}
-                      >
-                        {theme.icon} 示例走势
-                      </span>
-                      <div
-                        class="theme-preview-line"
-                        style={{ 'background-color': theme.palette.accent }}
-                      />
-                    </div>
-                  </div>
+        <div class="seq-row stack-narrow">
+          <div class="seq-row-text">
+            <div class="seq-row-title">默认挂件形态</div>
+            <div class="seq-row-desc">{activeLayoutDesc()}</div>
+          </div>
+          <div class="seq-seg" role="group" aria-label="默认挂件形态">
+            <For each={LAYOUTS}>
+              {(lay) => (
+                <button
+                  type="button"
+                  classList={{ active: form.layout === lay.value }}
+                  aria-pressed={form.layout === lay.value}
+                  onClick={() => setForm('layout', lay.value)}
+                >
+                  {SHORT_LAYOUT_LABELS[lay.value] ?? lay.name}
+                </button>
+              )}
+            </For>
+          </div>
+        </div>
+      </div>
 
-                  {/* Theme Info */}
-                  <div class="theme-head">
-                    <div class="theme-title-group">
-                      <span class="theme-name">{theme.name}</span>
-                      <span class="theme-badge">{theme.badge}</span>
-                    </div>
-                    {isActive() && <span class="theme-active-tag">✓ 使用中</span>}
-                  </div>
-                  <span class="theme-desc">{theme.desc}</span>
-                </div>
-              )
+      {/* 2. 贴边收起与窗口尺寸 */}
+      <div class="seq-inset-label">
+        <span>贴边收起与窗口尺寸</span>
+      </div>
+      <div class="seq-inset-group">
+        <div class="seq-row stack-narrow">
+          <div class="seq-row-text">
+            <div class="seq-row-title">显隐与贴边策略</div>
+            <div class="seq-row-desc">{activeVisDesc()}</div>
+          </div>
+          <div class="seq-seg" role="group" aria-label="显隐与贴边策略">
+            <For each={VISIBILITIES}>
+              {(vis) => (
+                <button
+                  type="button"
+                  classList={{ active: form.visibilityMode === vis.value }}
+                  aria-pressed={form.visibilityMode === vis.value}
+                  onClick={() => setForm('visibilityMode', vis.value)}
+                >
+                  {SHORT_VIS_LABELS[vis.value] ?? vis.name}
+                </button>
+              )}
+            </For>
+          </div>
+        </div>
+
+        <div class="seq-row">
+          <div class="seq-row-text">
+            <div class="seq-row-title">窗口不透明度</div>
+            <div class="seq-row-desc">办公防窥建议保持 75% ~ 92%。</div>
+          </div>
+          <div class="seq-opacity-ctrl">
+            <input
+              id="opacity"
+              type="range"
+              min="0.3"
+              max="1"
+              step="0.01"
+              value={form.opacity}
+              onInput={(e) => setForm('opacity', Number(e.currentTarget.value))}
+            />
+            <span>{Math.round(form.opacity * 100)}%</span>
+          </div>
+        </div>
+
+        <div class="seq-row stack-narrow">
+          <div class="seq-row-text">
+            <div class="seq-row-title">已记忆窗口尺寸</div>
+            <div class="seq-row-desc">{sizesText()}</div>
+          </div>
+          <button
+            type="button"
+            class="btn-ghost"
+            style={{ padding: '4px 10px', 'font-size': '11.5px', 'border-radius': '7px' }}
+            onClick={() => {
+              setForm('layoutSizes', {})
+              say('已重置各形态尺寸记忆，保存后生效', 'ok')
             }}
-          </For>
-        </div>
-      </div>
-
-      {/* 2. 默认显示形态 */}
-      <div class="card">
-        <div class="card-title-row">
-          <h2>
-            <span class="title-icon">📐</span>
-            <span>默认显示形态</span>
-          </h2>
-          <span class="card-badge">随时按快捷键切换</span>
-        </div>
-        <p class="hint">选择启动时默认呈现的形态，可在托盘菜单或按快捷键随时无缝切换。</p>
-        <div class="grid-options layout-grid">
-          <For each={LAYOUTS}>
-            {(opt) => (
-              <div
-                class="opt-card"
-                classList={{ active: form.layout === opt.value }}
-                onClick={() => setForm('layout', opt.value)}
-              >
-                <div class="opt-head">
-                  <span class="opt-icon">{opt.icon}</span>
-                  <span class="opt-badge">{opt.badge}</span>
-                </div>
-                <span class="opt-name">{opt.name}</span>
-                <span class="opt-desc">{opt.desc}</span>
-              </div>
-            )}
-          </For>
-        </div>
-      </div>
-
-      {/* 3. 窗口显隐与贴边收起策略 */}
-      <div class="card">
-        <div class="card-title-row">
-          <h2>
-            <span class="title-icon">🧲</span>
-            <span>窗口显隐与贴边收起策略</span>
-          </h2>
-          <span class="card-badge">防窥避险</span>
-        </div>
-        <p class="hint">
-          拖动窗口贴近屏幕<strong>左、右、顶</strong>边缘时触发。在屏幕中央位置时保持常显。
-        </p>
-        <div class="grid-options col-2">
-          <For each={VISIBILITIES}>
-            {(opt) => (
-              <div
-                class="opt-card"
-                classList={{ active: (form.visibilityMode ?? 'always') === opt.value }}
-                onClick={() => setForm('visibilityMode', opt.value)}
-              >
-                <div class="opt-head">
-                  <span class="opt-icon">{opt.icon}</span>
-                </div>
-                <span class="opt-name">{opt.name}</span>
-                <span class="opt-desc">{opt.desc}</span>
-              </div>
-            )}
-          </For>
-        </div>
-      </div>
-
-      {/* 4. 窗口透明度与尺寸记忆 */}
-      <div class="card">
-        <div class="card-title-row">
-          <h2>
-            <span class="title-icon">🎛️</span>
-            <span>窗口透明度与尺寸记忆</span>
-          </h2>
-        </div>
-        <div class="field">
-          <label for="opacity">
-            窗口透明度 <output>{Math.round(form.opacity * 100)}%</output>
-          </label>
-          <input
-            id="opacity"
-            type="range"
-            min="30"
-            max="100"
-            step="1"
-            value={Math.round(form.opacity * 100)}
-            onInput={(e) => setForm('opacity', Number(e.currentTarget.value) / 100)}
-          />
-        </div>
-        <div class="field" style={{ "margin-top": "12px" }}>
-          <label>窗口尺寸记忆</label>
-          <div class="inline">
-            <span class="muted">{sizesText()}</span>
-            <button
-              type="button"
-              class="ghost"
-              onClick={() => {
-                setForm('layoutSizes', {})
-                say('已重置记住的窗口尺寸，保存后生效', 'ok')
-              }}
-            >
-              恢复默认尺寸
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* 5. 分时量柱缩放风格 */}
-      <div class="card">
-        <div class="card-title-row">
-          <h2>
-            <span class="title-icon">📊</span>
-            <span>分时量柱缩放风格</span>
-          </h2>
-          <span class="card-badge">行情软件对齐</span>
-        </div>
-        <p class="hint">
-          选择分时副图成交量柱的纵坐标映射算法。切换后保存即刻全窗口自适应生效。
-        </p>
-        <div class="grid-options col-2">
-          <div
-            class="opt-card"
-            classList={{ active: (form.volumeScaleMode ?? 'linear') === 'linear' }}
-            onClick={() => setForm('volumeScaleMode', 'linear')}
           >
-            <div class="opt-head">
-              <span class="opt-icon">📈</span>
-              <span class="opt-badge">同花顺同款 (默认)</span>
-            </div>
-            <span class="opt-name">真实比例 (线性映射)</span>
-            <span class="opt-desc">
-              严格按日内最高成交量 1:1 真实缩放，竞价卖压单自顶部垂落。真实还原主力爆量突刺与地量沉寂。
-            </span>
-          </div>
-
-          <div
-            class="opt-card"
-            classList={{ active: form.volumeScaleMode === 'sqrt' }}
-            onClick={() => setForm('volumeScaleMode', 'sqrt')}
-          >
-            <div class="opt-head">
-              <span class="opt-icon">🔍</span>
-              <span class="opt-badge">防窥微缩增强</span>
-            </div>
-            <span class="opt-name">微型放大 (平方根增强)</span>
-            <span class="opt-desc">
-              非线性平抑单笔极端巨量，放大微小成交量波段。适合极小悬浮窗与紧凑防窥视窗。
-            </span>
-          </div>
+            重置尺寸
+          </button>
         </div>
       </div>
     </div>

@@ -242,4 +242,98 @@ describe('useMultiDayZoom hook', () => {
       dispose()
     })
   })
+
+  it('respects off, trend_kline, and cycle wheel modes', () => {
+    createRoot((dispose) => {
+      const [mode, setMode] = createSignal<MiniMode>('trend')
+      const [period, setPeriod] = createSignal<'day' | 'week'>('day')
+
+      const offZoom = useMultiDayZoom({
+        activeMode: mode,
+        setManualMode: setMode,
+        isDrilling: () => false,
+        availableDays: () => MAX_TREND_DAYS,
+        onClearHover: () => {},
+        wheelMode: () => 'off',
+      })
+      const evOff = new WheelEvent('wheel', { deltaY: 120, cancelable: true })
+      offZoom.handleChartWheel(evOff)
+      expect(evOff.defaultPrevented).toBe(false)
+      expect(mode()).toBe('trend')
+
+      const tkZoom = useMultiDayZoom({
+        activeMode: mode,
+        setManualMode: setMode,
+        isDrilling: () => false,
+        availableDays: () => MAX_TREND_DAYS,
+        onClearHover: () => {},
+        wheelMode: () => 'trend_kline',
+        throttleMs: 0,
+        klinePeriod: period,
+        onSelectPeriod: (p) => setPeriod(p === 'week' ? 'week' : 'day'),
+      })
+      tkZoom.handleChartWheel(new WheelEvent('wheel', { deltaY: 120, cancelable: true }))
+      expect(mode()).toBe('kline')
+      expect(period()).toBe('day')
+      tkZoom.handleChartWheel(new WheelEvent('wheel', { deltaY: -120, cancelable: true }))
+      expect(mode()).toBe('trend')
+
+      const cycZoom = useMultiDayZoom({
+        activeMode: mode,
+        setManualMode: setMode,
+        isDrilling: () => false,
+        availableDays: () => MAX_TREND_DAYS,
+        onClearHover: () => {},
+        wheelMode: () => 'cycle',
+        throttleMs: 0,
+        klinePeriod: period,
+        onSelectPeriod: (p) => setPeriod(p === 'week' ? 'week' : 'day'),
+      })
+      cycZoom.handleChartWheel(new WheelEvent('wheel', { deltaY: 120, cancelable: true }))
+      expect(mode()).toBe('five_day')
+      cycZoom.handleChartWheel(new WheelEvent('wheel', { deltaY: 120, cancelable: true }))
+      expect(mode()).toBe('kline')
+      expect(period()).toBe('day')
+      cycZoom.handleChartWheel(new WheelEvent('wheel', { deltaY: 120, cancelable: true }))
+      expect(mode()).toBe('kline')
+      expect(period()).toBe('week')
+      cycZoom.handleChartWheel(new WheelEvent('wheel', { deltaY: -120, cancelable: true }))
+      expect(period()).toBe('day')
+
+      dispose()
+    })
+  })
+
+  it('switches stocks in switch_stock mode regardless of trend or kline mode', () => {
+    createRoot((dispose) => {
+      const [mode, setMode] = createSignal<MiniMode>('trend')
+      const onStepStock = vi.fn()
+      const onClearHover = vi.fn()
+
+      const zoom = useMultiDayZoom({
+        activeMode: mode,
+        setManualMode: setMode,
+        isDrilling: () => false,
+        availableDays: () => MAX_TREND_DAYS,
+        onClearHover,
+        wheelMode: () => 'switch_stock',
+        throttleMs: 0,
+        onStepStock,
+      })
+
+      zoom.handleChartWheel(new WheelEvent('wheel', { deltaY: 120, cancelable: true }))
+      expect(onStepStock).toHaveBeenLastCalledWith(1)
+      zoom.handleChartWheel(new WheelEvent('wheel', { deltaY: -120, cancelable: true }))
+      expect(onStepStock).toHaveBeenLastCalledWith(-1)
+
+      setMode('kline')
+      zoom.handleChartWheel(new WheelEvent('wheel', { deltaY: 120, cancelable: true }))
+      expect(onStepStock).toHaveBeenLastCalledWith(1)
+      zoom.handleChartWheel(new WheelEvent('wheel', { deltaY: -120, cancelable: true }))
+      expect(onStepStock).toHaveBeenLastCalledWith(-1)
+      expect(onClearHover).toHaveBeenCalledTimes(4)
+
+      dispose()
+    })
+  })
 })

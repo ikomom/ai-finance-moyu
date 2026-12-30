@@ -1,11 +1,10 @@
-//! Data source channels and external financial API key configuration card.
+//! Full-width Sequoia Inset Grouped section for market data source and API key configuration.
 //!
-//! Complies with AGENTS.md §2 (fallback cascade), §11 (isolated module, <=300 lines),
-//! and §15 (theme-adaptive colors).
+//! Complies with AGENTS.md §2 (fallback cascade), §11 (<=300 lines), and §15 (theme-adaptive).
 
 import { createSignal, For, Show } from 'solid-js'
 import { invoke } from '@tauri-apps/api/core'
-import { SOURCE_NOTES, useSettings } from './SettingsContext'
+import { useSettings } from './SettingsContext'
 
 export function DataSourceCard() {
   const { form, setForm, sources, hasIwenCaiKey } = useSettings()
@@ -17,9 +16,7 @@ export function DataSourceCard() {
   const handleInput = (val: string) => {
     setInputValue(val)
     setForm('iwencaiApiKey', val)
-    if (val.trim()) {
-      setIsCleared(false)
-    }
+    if (val.trim()) setIsCleared(false)
   }
 
   const handleClear = () => {
@@ -39,96 +36,78 @@ export function DataSourceCard() {
   }
 
   return (
-    <div class="card">
-      <div class="card-title-row">
-        <h2>
-          <span class="title-icon">🌐</span>
-          <span>数据源通道与 API 配置</span>
-        </h2>
-        <span class="card-badge">行情与全景</span>
+    <>
+      <div class="seq-inset-label">
+        <span>行情数据源与 API</span>
       </div>
-
-      {/* 1. 公开行情通道 */}
-      <div style="margin-bottom: 14px;">
-        <p class="hint" style="margin-top: 0; margin-bottom: 8px;">
-          公开行情通道免登录，切换源后立即重连重新拉取。
-        </p>
-        <div class="source-pills">
-          <For each={sources()}>
-            {([value, label]) => (
-              <div
-                class="source-pill"
-                classList={{ active: form.dataSource === value }}
-                onClick={() => setForm('dataSource', value)}
-              >
-                <div class="pill-radio-dot" />
-                <div class="pill-content">
-                  <span class="pill-title">{label}</span>
-                  <span class="pill-desc">{SOURCE_NOTES[value] ?? ''}</span>
-                </div>
-              </div>
-            )}
-          </For>
-        </div>
-      </div>
-
-      {/* 2. 同花顺金融数据 API Key */}
-      <div class="api-key-section">
-        <div class="api-key-header">
-          <div class="api-key-title-group">
-            <span class="api-key-title">同花顺金融数据 API Key</span>
-            <span class="api-key-tag">金融数据 / 问财</span>
+      <div class="seq-inset-group">
+        <div class="seq-row stack-narrow">
+          <div class="seq-row-text">
+            <div class="seq-row-title">公开行情数据源</div>
           </div>
-          <Show
-            when={hasStoredKey()}
-            fallback={
-              <span class="api-key-status unconfigured">未配置（本地精品题材库保底）</span>
-            }
-          >
-            <span class="api-key-status configured">✓ 已配置 API Key</span>
-          </Show>
-        </div>
-        <p class="hint" style="margin-top: 4px; margin-bottom: 8px;">
-          配置后优先通过同花顺金融数据 API / 问财拉取题材概念、资金排位与异动归因；未配置时无缝启用本地精品题材库与腾讯板块高频联动保底。
-        </p>
-
-        <div class="api-key-input-row">
-          <input
-            type="password"
-            class="api-key-input"
-            value={inputValue()}
-            placeholder={
-              hasStoredKey()
-                ? '已安全保存（留空保持不变）'
-                : '输入同花顺 API Key (如 sk-fuyao-... 或问财 Token)'
-            }
-            onInput={(e) => handleInput(e.currentTarget.value)}
-          />
-          <Show when={hasStoredKey()}>
-            <button
-              type="button"
-              class="btn-sm btn-ghost btn-danger-ghost"
-              title="清除已保存的 API Key"
-              onClick={handleClear}
-            >
-              清空 Key
-            </button>
-          </Show>
+          <div class="seq-seg" role="group" aria-label="公开行情数据源">
+            <For each={sources()}>
+              {([value, label]) => (
+                <button
+                  type="button"
+                  classList={{ active: form.dataSource === value }}
+                  aria-pressed={form.dataSource === value}
+                  onClick={() => setForm('dataSource', value)}
+                >
+                  {label}
+                </button>
+              )}
+            </For>
+          </div>
         </div>
 
-        <div class="api-key-help-row">
-          <span class="api-key-help-text">
-            支持 <code>FUYAO_API_KEY</code> / <code>IWENCAI_API_KEY</code> 环境变量。获取 Key：
+        <div class="seq-row seq-api-row">
+          <div class="seq-api-head">
+            <div class="seq-api-status">
+              <span class="seq-row-title">同花顺问财 API Key</span>
+              <span class="seq-status-dot" classList={{ ok: hasStoredKey() }} aria-hidden="true" />
+              <span class="seq-inset-hint">
+                {hasStoredKey() ? '已配置' : '未配置 · 本地保底'}
+              </span>
+            </div>
             <a
               href="https://fuyao.aicubes.cn/admin"
               class="api-key-link"
+              style={{ 'font-size': '11.5px', 'white-space': 'nowrap' }}
               onClick={handleOpenConsole}
             >
-              同花顺金融数据平台 ↗
+              获取 Key ↗
             </a>
-          </span>
+          </div>
+          <div class="seq-row-desc">
+            用于拉取题材概念、资金排位、全市场全景与异动归因；未配置时自动使用本地保底，也支持
+            FUYAO_API_KEY / IWENCAI_API_KEY 环境变量。
+          </div>
+          <div class="seq-api-controls">
+            <input
+              type="password"
+              class="seq-api-input"
+              value={inputValue()}
+              placeholder={
+                hasStoredKey()
+                  ? '已安全保存（留空保持不变）'
+                  : '输入同花顺 API Key (如 sk-fuyao-... 或问财 Token)'
+              }
+              onInput={(e) => handleInput(e.currentTarget.value)}
+            />
+            <Show when={hasStoredKey()}>
+              <button
+                type="button"
+                class="btn-danger"
+                style={{ padding: '5px 12px', 'font-size': '12px' }}
+                onClick={handleClear}
+              >
+                清空
+              </button>
+            </Show>
+          </div>
         </div>
       </div>
-    </div>
+    </>
   )
 }

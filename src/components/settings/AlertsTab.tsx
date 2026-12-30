@@ -12,7 +12,7 @@ const KDJ_PERIOD_OPTIONS = [
 const DEFAULT_KDJ_PERIODS = ['120m', 'day']
 
 export function AlertsTab() {
-  const { form, setForm } = useSettings()
+  const { form, setForm, hasNewBadge } = useSettings()
 
   const activeKdjPeriods = () => {
     const list = form.anomalyAlerts?.kdjPeriods
@@ -28,160 +28,188 @@ export function AlertsTab() {
     setForm('anomalyAlerts', 'kdjPeriods', ordered)
   }
 
+  const toggle = (
+    checked: boolean,
+    label: string,
+    onToggle: () => void
+  ) => (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      class="seq-switch"
+      classList={{ on: checked }}
+      onClick={onToggle}
+    />
+  )
+
   return (
     <div class="tab-pane">
-      {/* 1. 行情轮询频率 */}
-      <div class="card">
-        <div class="card-title-row">
-          <h2>
-            <span class="title-icon">⏱️</span>
-            <span>行情轮询频率</span>
-          </h2>
+      <div class="seq-pane-head">
+        <h2 class="seq-pane-title">提醒刷新</h2>
+      </div>
+
+      {/* 1. 刷新与基准阈值 */}
+      <div class="seq-inset-label">
+        <span>刷新与阈值</span>
+      </div>
+      <div class="seq-inset-group">
+        <div class="seq-row">
+          <div class="seq-row-text">
+            <div class="seq-row-title">报价刷新间隔</div>
+            <div class="seq-row-desc">休市时段自动停用轮询。</div>
+          </div>
+          <div class="seq-inline-unit">
+            <input
+              id="poll-quotes"
+              class="seq-input-num"
+              type="number"
+              min="1000"
+              max="60000"
+              step="500"
+              value={form.pollQuotesMs}
+              onInput={(e) => setForm('pollQuotesMs', Number(e.currentTarget.value))}
+            />
+            <span>ms</span>
+          </div>
         </div>
-        <p class="hint">非交易时段完全停止网络请求；休市与节假日自动降频以节省系统资源与网络开销。</p>
-        <div class="field">
-          <label for="poll-quotes">最新报价刷新间隔（毫秒）</label>
-          <input
-            id="poll-quotes"
-            type="number"
-            min="1000"
-            max="60000"
-            step="500"
-            value={form.pollQuotesMs}
-            onInput={(e) => setForm('pollQuotesMs', Number(e.currentTarget.value))}
-          />
+        <div class="seq-row">
+          <div class="seq-row-text">
+            <div class="seq-row-title">分时刷新间隔</div>
+          </div>
+          <div class="seq-inline-unit">
+            <input
+              id="poll-trend"
+              class="seq-input-num"
+              type="number"
+              min="5000"
+              max="600000"
+              step="1000"
+              value={form.pollTrendMs}
+              onInput={(e) => setForm('pollTrendMs', Number(e.currentTarget.value))}
+            />
+            <span>ms</span>
+          </div>
         </div>
-        <div class="field">
-          <label for="poll-trend">分时走势刷新间隔（毫秒）</label>
-          <input
-            id="poll-trend"
-            type="number"
-            min="5000"
-            max="600000"
-            step="1000"
-            value={form.pollTrendMs}
-            onInput={(e) => setForm('pollTrendMs', Number(e.currentTarget.value))}
-          />
+        <div class="seq-row">
+          <div class="seq-row-text">
+            <div class="seq-row-title">全局涨跌阈值</div>
+          </div>
+          <div class="seq-inline-unit">
+            <input
+              id="alert-pct"
+              class="seq-input-num"
+              type="number"
+              min="0.1"
+              max="50"
+              step="0.1"
+              value={form.alertPct}
+              onInput={(e) => setForm('alertPct', Number(e.currentTarget.value))}
+            />
+            <span>±%</span>
+          </div>
+        </div>
+        <div class="seq-row">
+          <div class="seq-row-text">
+            <div class="seq-row-title">桌面系统通知</div>
+            <div class="seq-row-desc">关闭后仅边框轻闪；集合竞价时段默认静默。</div>
+          </div>
+          {toggle(form.notifications, '桌面系统通知', () =>
+            setForm('notifications', !form.notifications)
+          )}
         </div>
       </div>
 
-      {/* 2. 异动告警与通知 */}
-      <div class="card">
-        <div class="card-title-row">
-          <h2>
-            <span class="title-icon">🔔</span>
-            <span>异动告警与桌面通知</span>
-          </h2>
-        </div>
-        <div class="field">
-          <label for="alert-pct">全局涨跌提醒阈值（±%）</label>
-          <input
-            id="alert-pct"
-            type="number"
-            min="0.1"
-            max="50"
-            step="0.1"
-            value={form.alertPct}
-            onInput={(e) => setForm('alertPct', Number(e.currentTarget.value))}
-          />
-        </div>
-        <div style="margin-top: 10px;">
-          <label class="switch-label">
-            <input
-              type="checkbox"
-              class="switch-input"
-              checked={form.notifications}
-              onChange={(e) => setForm('notifications', e.currentTarget.checked)}
-            />
-            <span class="switch-slider" />
-            <span>触发到价或大幅波动时弹出系统气泡通知（未开启则仅边框柔和闪烁）</span>
-          </label>
-        </div>
+      {/* 2. 盘口即时异动 */}
+      <div class="seq-inset-label">
+        <span>盘口与指标异动</span>
       </div>
-
-      {/* 3. 盘口即时异动告警 */}
-      <div class="card">
-        <div class="card-title-row">
-          <h2>
-            <span class="title-icon">⚡</span>
-            <span>盘口即时异动告警 (Real-time Anomaly)</span>
-          </h2>
-          <span class="card-badge highlight">毫秒级捕捉</span>
+      <div class="seq-inset-group">
+        <div class="seq-row">
+          <div class="seq-row-text">
+            <div class="seq-row-title">急速拉升 / 跳水</div>
+            <div class="seq-row-desc">短线 1~2 分钟涨跌速超 ±1.5%。</div>
+          </div>
+          {toggle(form.anomalyAlerts?.rapidChange ?? true, '急速拉升 / 跳水', () =>
+            setForm('anomalyAlerts', 'rapidChange', !(form.anomalyAlerts?.rapidChange ?? true))
+          )}
         </div>
-        <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 10px;">
-          <label class="switch-label">
-            <input
-              type="checkbox"
-              class="switch-input"
-              checked={form.anomalyAlerts?.rapidChange ?? true}
-              onChange={(e) => setForm('anomalyAlerts', 'rapidChange', e.currentTarget.checked)}
-            />
-            <span class="switch-slider" />
-            <span>🚀 急速拉升 / 急速跳水提醒（短线 1~2 分钟涨跌速超过 ±1.5%）</span>
-          </label>
-          <label class="switch-label">
-            <input
-              type="checkbox"
-              class="switch-input"
-              checked={form.anomalyAlerts?.intradayExtremes ?? true}
-              onChange={(e) => setForm('anomalyAlerts', 'intradayExtremes', e.currentTarget.checked)}
-            />
-            <span class="switch-slider" />
-            <span>📈 突破日内新高 / 跌破新低提醒（盘中刷新日内极值）</span>
-          </label>
-          <label class="switch-label">
-            <input
-              type="checkbox"
-              class="switch-input"
-              checked={form.anomalyAlerts?.volumeBurst ?? true}
-              onChange={(e) => setForm('anomalyAlerts', 'volumeBurst', e.currentTarget.checked)}
-            />
-            <span class="switch-slider" />
-            <span>💥 盘口大单扫盘/砸盘提醒（短时间爆量 3 倍以上且有买卖推升打压）</span>
-          </label>
-          <label class="switch-label">
-            <input
-              type="checkbox"
-              class="switch-input"
-              checked={form.anomalyAlerts?.limitBoard ?? true}
-              onChange={(e) => setForm('anomalyAlerts', 'limitBoard', e.currentTarget.checked)}
-            />
-            <span class="switch-slider" />
-            <span>🔴 涨跌停全周期监控（逼近/封板/封单松动预警/开板炸板/跌停翘板）</span>
-          </label>
-          <label class="switch-label">
-            <input
-              type="checkbox"
-              class="switch-input"
-              checked={form.anomalyAlerts?.indexMilestones ?? true}
-              onChange={(e) => setForm('anomalyAlerts', 'indexMilestones', e.currentTarget.checked)}
-            />
-            <span class="switch-slider" />
-            <span>🏛️ 指数关键整数关口提醒（自选指数突破/跌破整百、整千点大关，如 3300、3400 点）</span>
-          </label>
-          <label class="switch-label">
-            <input
-              type="checkbox"
-              class="switch-input"
-              checked={form.anomalyAlerts?.intradayMacdCross ?? true}
-              onChange={(e) => setForm('anomalyAlerts', 'intradayMacdCross', e.currentTarget.checked)}
-            />
-            <span class="switch-slider" />
-            <span>📊 分时 MACD 低位金叉 / 高位死叉提醒（覆盖个股、ETF 与大盘指数，同向冷却 30 分钟）</span>
-          </label>
-          <label class="switch-label">
-            <input
-              type="checkbox"
-              class="switch-input"
-              checked={form.anomalyAlerts?.kdjCross ?? true}
-              onChange={(e) => setForm('anomalyAlerts', 'kdjCross', e.currentTarget.checked)}
-            />
-            <span class="switch-slider" />
-            <span>🎯 KDJ 低位金叉 / 高位死叉提醒（同根 K 线去重，默认低位 D≤30 / 高位 D≥70）</span>
-          </label>
-          <Show when={form.anomalyAlerts?.kdjCross ?? true}>
-            <div class="kdj-period-row">
-              <span class="kdj-period-label">监听周期：</span>
+        <div class="seq-row">
+          <div class="seq-row-text">
+            <div class="seq-row-title">日内新高 / 新低</div>
+          </div>
+          {toggle(form.anomalyAlerts?.intradayExtremes ?? true, '日内新高 / 新低', () =>
+            setForm(
+              'anomalyAlerts',
+              'intradayExtremes',
+              !(form.anomalyAlerts?.intradayExtremes ?? true)
+            )
+          )}
+        </div>
+        <div class="seq-row">
+          <div class="seq-row-text">
+            <div class="seq-row-title">盘口扫盘 / 砸盘</div>
+            <div class="seq-row-desc">短时爆量 3x 以上且有价格推升打压。</div>
+          </div>
+          {toggle(form.anomalyAlerts?.volumeBurst ?? true, '盘口扫盘 / 砸盘', () =>
+            setForm('anomalyAlerts', 'volumeBurst', !(form.anomalyAlerts?.volumeBurst ?? true))
+          )}
+        </div>
+        <div class="seq-row">
+          <div class="seq-row-text">
+            <div class="seq-row-title">涨跌停监控</div>
+            <div class="seq-row-desc">逼近、封板、封单骤降、炸板与翘板。</div>
+          </div>
+          {toggle(form.anomalyAlerts?.limitBoard ?? true, '涨跌停监控', () =>
+            setForm('anomalyAlerts', 'limitBoard', !(form.anomalyAlerts?.limitBoard ?? true))
+          )}
+        </div>
+        <div class="seq-row">
+          <div class="seq-row-text">
+            <div class="seq-row-title">指数整数关口</div>
+          </div>
+          {toggle(form.anomalyAlerts?.indexMilestones ?? true, '指数整数关口', () =>
+            setForm(
+              'anomalyAlerts',
+              'indexMilestones',
+              !(form.anomalyAlerts?.indexMilestones ?? true)
+            )
+          )}
+        </div>
+        <div class="seq-row">
+          <div class="seq-row-text">
+            <div class="seq-row-title">分时 MACD 低位金叉 / 高位死叉</div>
+            <div class="seq-row-desc">同向冷却 30 分钟。</div>
+          </div>
+          {toggle(
+            form.anomalyAlerts?.intradayMacdCross ?? true,
+            '分时 MACD 低位金叉 / 高位死叉',
+            () =>
+              setForm(
+                'anomalyAlerts',
+                'intradayMacdCross',
+                !(form.anomalyAlerts?.intradayMacdCross ?? true)
+              )
+          )}
+        </div>
+        <div class="seq-row">
+          <div class="seq-row-text">
+            <div class="seq-row-title">
+              KDJ 低位金叉 / 高位死叉
+              <Show when={hasNewBadge('alerts')}>
+                <span class="new-pill">新</span>
+              </Show>
+            </div>
+            <div class="seq-row-desc">同根 K 线去重，排除指数与跌停封死。</div>
+          </div>
+          {toggle(form.anomalyAlerts?.kdjCross ?? true, 'KDJ 低位金叉 / 高位死叉', () =>
+            setForm('anomalyAlerts', 'kdjCross', !(form.anomalyAlerts?.kdjCross ?? true))
+          )}
+        </div>
+        <Show when={form.anomalyAlerts?.kdjCross ?? true}>
+          <div class="seq-row stack-narrow" style={{ background: 'var(--seq-group-sub)' }}>
+            <div class="kdj-period-row" style={{ 'margin-left': '0', 'margin-top': '0' }}>
               <For each={KDJ_PERIOD_OPTIONS}>
                 {(opt) => {
                   const selected = () => activeKdjPeriods().includes(opt.id)
@@ -198,11 +226,10 @@ export function AlertsTab() {
                   )
                 }}
               </For>
-              <span class="kdj-period-hint">默认 120m + 日K，至少保留 1 个周期</span>
             </div>
-            <div class="kdj-threshold-row">
+            <div class="kdj-threshold-row" style={{ 'margin-left': '0', 'margin-top': '0' }}>
               <label class="kdj-threshold-item">
-                <span>低位金叉 D ≤</span>
+                <span>D ≤</span>
                 <input
                   type="number"
                   class="kdj-threshold-input"
@@ -212,12 +239,14 @@ export function AlertsTab() {
                   value={form.anomalyAlerts?.kdjLowD ?? 30}
                   onInput={(e) => {
                     const v = Number(e.currentTarget.value)
-                    if (Number.isFinite(v)) setForm('anomalyAlerts', 'kdjLowD', Math.min(50, Math.max(5, v)))
+                    if (Number.isFinite(v)) {
+                      setForm('anomalyAlerts', 'kdjLowD', Math.min(50, Math.max(5, v)))
+                    }
                   }}
                 />
               </label>
               <label class="kdj-threshold-item">
-                <span>高位死叉 D ≥</span>
+                <span>D ≥</span>
                 <input
                   type="number"
                   class="kdj-threshold-input"
@@ -227,35 +256,29 @@ export function AlertsTab() {
                   value={form.anomalyAlerts?.kdjHighD ?? 70}
                   onInput={(e) => {
                     const v = Number(e.currentTarget.value)
-                    if (Number.isFinite(v)) setForm('anomalyAlerts', 'kdjHighD', Math.min(95, Math.max(50, v)))
+                    if (Number.isFinite(v)) {
+                      setForm('anomalyAlerts', 'kdjHighD', Math.min(95, Math.max(50, v)))
+                    }
                   }}
                 />
               </label>
-              <span class="kdj-period-hint">严格超买超卖可用 20 / 80</span>
             </div>
-          </Show>
-        </div>
+          </div>
+        </Show>
       </div>
 
-      {/* 4. 走势判断引擎 */}
-      <div class="card">
-        <div class="card-title-row">
-          <h2>
-            <span class="title-icon">🧭</span>
-            <span>走势判断引擎 (Trend Engine)</span>
-          </h2>
-        </div>
-        <div style="margin-top: 10px;">
-          <label class="switch-label">
-            <input
-              type="checkbox"
-              class="switch-input"
-              checked={form.trendEngine}
-              onChange={(e) => setForm('trendEngine', e.currentTarget.checked)}
-            />
-            <span class="switch-slider" />
-            <span>启用本地分时走势判断（基于均线乖离、量价背离与突破回踩，实时诊断短线多空形态）</span>
-          </label>
+      {/* 3. 走势判断引擎 */}
+      <div class="seq-inset-label">
+        <span>走势诊断</span>
+      </div>
+      <div class="seq-inset-group">
+        <div class="seq-row">
+          <div class="seq-row-text">
+            <div class="seq-row-title">启用本地走势判断引擎</div>
+          </div>
+          {toggle(form.trendEngine, '启用本地走势判断引擎', () =>
+            setForm('trendEngine', !form.trendEngine)
+          )}
         </div>
       </div>
     </div>

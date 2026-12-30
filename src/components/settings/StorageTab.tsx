@@ -1,4 +1,4 @@
-//! Storage & Cache Management Tab in Settings.
+//! Storage & Cache Management Tab in Settings (summary strip + usage bar + deduped path).
 //!
 //! Complies with AGENTS.md §11 (isolated module, <=300 lines) and §15 (theme-adaptive).
 
@@ -27,6 +27,7 @@ export function StorageTab() {
   const { say } = useSettings()
   const [stats, setStats] = createSignal<StorageStats | null>(null)
   const [targetPath, setTargetPath] = createSignal('')
+  const [showMigrate, setShowMigrate] = createSignal(false)
   const [loading, setLoading] = createSignal(false)
   const [migrating, setMigrating] = createSignal(false)
 
@@ -36,9 +37,7 @@ export function StorageTab() {
       const s = await fetchStorageStats()
       if (s) {
         setStats(s)
-        if (!targetPath()) {
-          setTargetPath(s.dataDir)
-        }
+        if (!targetPath()) setTargetPath(s.dataDir)
       }
     } finally {
       setLoading(false)
@@ -55,11 +54,15 @@ export function StorageTab() {
     return s.historyTrendSizeBytes + s.baselineCacheSizeBytes + s.logsSizeBytes + s.klineCacheSizeBytes
   }
 
+  const barPct = (part: number) => {
+    const total = (stats()?.historyTrendSizeBytes ?? 0) + (stats()?.logsSizeBytes ?? 0) + (stats()?.baselineCacheSizeBytes ?? 0)
+    if (total <= 0 || part <= 0) return '0%'
+    return `${Math.max(3, (part / total) * 100).toFixed(1)}%`
+  }
+
   const handlePickFolder = async () => {
     const picked = await selectFolder()
-    if (picked) {
-      setTargetPath(picked)
-    }
+    if (picked) setTargetPath(picked)
   }
 
   const handleMigrate = async () => {
@@ -73,17 +76,16 @@ export function StorageTab() {
       say('目标路径与当前路径相同，无需迁移', 'bad')
       return
     }
-
-    if (!window.confirm(`确定要将所有数据（配置、账本、分时归档、日志及AI模型，共 ${fmtBytes(stats()?.totalSizeBytes ?? 0)}）迁移至新目录吗？\n\n新路径：${target}`)) {
+    if (!window.confirm(`确定将全部数据（${fmtBytes(stats()?.totalSizeBytes ?? 0)}）迁移至：\n${target}？`)) {
       return
     }
-
     setMigrating(true)
     say('正在迁移数据文件，请稍候…', '')
     try {
       const res = await migrateStorageDir(target)
       if (res.success) {
-        say(`数据目录迁移成功！已移动 ${res.fileCount} 个文件 (${fmtBytes(res.totalBytes)})`, 'ok')
+        say(`迁移成功：${res.fileCount} 个文件 (${fmtBytes(res.totalBytes)})`, 'ok')
+        setShowMigrate(false)
         await loadStats()
       }
     } catch (e) {
@@ -94,9 +96,7 @@ export function StorageTab() {
   }
 
   const handleClear = async (category: string, label: string) => {
-    if (!window.confirm(`确定要清除【${label}】吗？此操作不可逆。`)) {
-      return
-    }
+    if (!window.confirm(`确定清除【${label}】吗？此操作不可逆。`)) return
     const ok = await clearCacheCategory(category)
     if (ok) {
       say(`已清理【${label}】`, 'ok')
@@ -108,158 +108,159 @@ export function StorageTab() {
 
   return (
     <div class="storage-pane">
-      {/* 1. Global Data Directory Card */}
-      <div class="storage-card">
-        <div class="storage-card-header">
-          <div class="storage-card-title">
-            <span>📁 数据存储根目录</span>
-            <Show when={stats()}>
-              <span class={`storage-badge ${stats()!.isCustomDir ? 'custom' : 'default'}`}>
-                {stats()!.isCustomDir ? '自定义目录' : '默认系统目录'}
-              </span>
-            </Show>
-          </div>
-          <button type="button" class="btn-ghost" onClick={() => void openDataFolder()} title="在资源管理器中打开">
-            📂 打开文件夹
-          </button>
-        </div>
-
-        <div class="storage-path-box">
-          <span class="storage-path-text">{stats()?.dataDir || '正在检测…'}</span>
-        </div>
-
-        <div class="storage-input-row">
-          <input
-            type="text"
-            placeholder="输入或粘贴目标存储绝对路径 (如 D:\FinanceData)"
-            value={targetPath()}
-            onInput={(e) => setTargetPath(e.currentTarget.value)}
-          />
-          <button type="button" class="btn-ghost" onClick={handlePickFolder}>
-            浏览…
-          </button>
-          <button
-            type="button"
-            class="btn-primary"
-            disabled={migrating() || loading()}
-            onClick={handleMigrate}
-          >
-            {migrating() ? '迁移中…' : '迁移至新目录'}
-          </button>
-        </div>
-
-        <div class="storage-hint-box">
-          <span>💡 提示：迁移会将当前配置、模拟账本、分时归档及日志整体安全搬迁，并在系统保留自动重定向指针。</span>
-        </div>
-      </div>
-
-      {/* 1.5 SQLite Rolling Backup Card */}
-      <DbBackupSection onBackedUp={() => void loadStats()} />
-
-      {/* 2. Detailed Cache Breakdown Card */}
-      <div class="storage-card">
-        <div class="storage-card-header">
-          <div class="storage-card-title">
-            <span>💾 缓存分类与精细化管理</span>
-          </div>
+      <div class="seq-pane-head" style={{ display: 'flex', 'align-items': 'center', 'justify-content': 'space-between', gap: '10px', 'flex-wrap': 'wrap' }}>
+        <h2 class="seq-pane-title">存储缓存</h2>
+        <div style={{ display: 'flex', gap: '6px' }}>
           <button type="button" class="btn-ghost" onClick={() => void loadStats()} disabled={loading()}>
-            🔄 刷新占用
+            刷新占用
           </button>
-        </div>
-
-        <div class="storage-cache-list">
-          <div class="storage-cache-item">
-            <div class="storage-cache-info">
-              <span class="storage-cache-name">📈 历史分时全景归档</span>
-              <span class="storage-cache-desc">
-                已沉淀 {stats()?.historyTrendDayCount ?? 0} 个单日 240 点全景分时，用于日K下钻与分时复盘
-              </span>
-            </div>
-            <div class="storage-cache-actions">
-              <span class="storage-cache-size">{fmtBytes(stats()?.historyTrendSizeBytes ?? 0)}</span>
-              <button
-                type="button"
-                class="btn-ghost"
-                onClick={() => void handleClear('history_trend', '历史分时归档')}
-              >
-                清理
-              </button>
-            </div>
-          </div>
-
-          <div class="storage-cache-item">
-            <div class="storage-cache-info">
-              <span class="storage-cache-name">🛡️ 离线行情保底缓存</span>
-              <span class="storage-cache-desc">记录上次收盘最新报价与当日分时，开机/弱网时秒开防白屏</span>
-            </div>
-            <div class="storage-cache-actions">
-              <span class="storage-cache-size">{fmtBytes(stats()?.baselineCacheSizeBytes ?? 0)}</span>
-              <button
-                type="button"
-                class="btn-ghost"
-                onClick={() => void handleClear('baseline', '离线行情保底缓存')}
-              >
-                重置
-              </button>
-            </div>
-          </div>
-
-          <div class="storage-cache-item">
-            <div class="storage-cache-info">
-              <span class="storage-cache-name">📋 运行与审计日志</span>
-              <span class="storage-cache-desc">异动预警、交易账本审计及运行故障排查日志 (保留当前活跃会话)</span>
-            </div>
-            <div class="storage-cache-actions">
-              <span class="storage-cache-size">{fmtBytes(stats()?.logsSizeBytes ?? 0)}</span>
-              <button
-                type="button"
-                class="btn-ghost"
-                onClick={() => void handleClear('logs', '归档日志文件')}
-              >
-                清理
-              </button>
-            </div>
-          </div>
-          <Show when={(stats()?.aiModelsSizeBytes ?? 0) > 0}>
-            <div class="storage-cache-item">
-              <div class="storage-cache-info">
-                <span class="storage-cache-name">🤖 本地 AI 决策大模型</span>
-                <span class="storage-cache-desc">已下载的本地离线决策大模型权重文件 (Laya / Jev)</span>
-              </div>
-              <div class="storage-cache-actions">
-                <span class="storage-cache-size">{fmtBytes(stats()?.aiModelsSizeBytes ?? 0)}</span>
-                <button
-                  type="button"
-                  class="btn-ghost"
-                  onClick={() => void handleClear('ai_models', '本地 AI 决策模型')}
-                >
-                  清理
-                </button>
-              </div>
-            </div>
-          </Show>
-        </div>
-
-        <div class="storage-summary-bar">
-          <div class="storage-summary-text">
-            <span>可清理缓存:</span>
-            <span class="storage-summary-total">{fmtBytes(cleanableBytes())}</span>
-            <span style={{ 'margin-left': '8px', opacity: '0.65' }}>
-              (全盘总数据: {fmtBytes(stats()?.totalSizeBytes ?? 0)})
-            </span>
-          </div>
           <button
             type="button"
             class="btn-danger"
             onClick={() => void handleClear('all_cache', '全部可再生缓存')}
           >
-            🧹 一键清理所有缓存
+            一键清理缓存
           </button>
         </div>
+      </div>
 
-        <div class="storage-hint-box">
-          <span>🔒 核心资产保护：用户的自选股池、预警配置与模拟账本受快照保护，绝不会被任何“清理缓存”删除。</span>
+      {/* 顶部 3 项汇总指标 + 容量占比条 */}
+      <div class="seq-storage-stats">
+        <div class="seq-stat-box">
+          <div class="seq-stat-k">总占用</div>
+          <div class="seq-stat-v">{fmtBytes(stats()?.totalSizeBytes ?? 0)}</div>
         </div>
+        <div class="seq-stat-box">
+          <div class="seq-stat-k">可清理缓存</div>
+          <div class="seq-stat-v">{fmtBytes(cleanableBytes())}</div>
+        </div>
+        <div class="seq-stat-box">
+          <div class="seq-stat-k">历史分时天数</div>
+          <div class="seq-stat-v">{stats()?.historyTrendDayCount ?? 0} 天</div>
+        </div>
+      </div>
+
+      <div class="seq-usage-bar" title="蓝：历史分时 · 橙：运行日志 · 绿：保底缓存">
+        <div class="seq-usage-seg-trend" style={{ width: barPct(stats()?.historyTrendSizeBytes ?? 0) }} />
+        <div class="seq-usage-seg-log" style={{ width: barPct(stats()?.logsSizeBytes ?? 0) }} />
+        <div class="seq-usage-seg-base" style={{ width: barPct(stats()?.baselineCacheSizeBytes ?? 0) }} />
+      </div>
+
+      {/* 目录与备份（路径只展示 1 次） */}
+      <div class="seq-inset-label">
+        <span>目录与备份</span>
+        <span>{stats()?.isCustomDir ? '自定义目录' : '默认系统目录'}</span>
+      </div>
+      <div class="seq-inset-group" style={{ 'margin-bottom': '12px' }}>
+        <div class="seq-row stack-narrow">
+          <div class="seq-row-text">
+            <div class="seq-row-title">数据根目录</div>
+            <div class="seq-path-inline" title={stats()?.dataDir || ''}>
+              {stats()?.dataDir || '正在检测…'}
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: '6px', 'flex-shrink': '0' }}>
+            <button type="button" class="btn-ghost" onClick={() => void openDataFolder()}>
+              打开
+            </button>
+            <button type="button" class="btn-ghost" onClick={() => setShowMigrate((v) => !v)}>
+              {showMigrate() ? '收起' : '迁移目录'}
+            </button>
+          </div>
+        </div>
+        <Show when={showMigrate()}>
+          <div class="seq-row stack-narrow" style={{ background: 'var(--seq-group-sub)' }}>
+            <input
+              type="text"
+              class="seq-hotkey-input"
+              style={{ width: '100%', 'text-align': 'left', flex: '1' }}
+              placeholder="输入或选择目标绝对路径 (如 D:\FinanceData)"
+              value={targetPath()}
+              onInput={(e) => setTargetPath(e.currentTarget.value)}
+            />
+            <div style={{ display: 'flex', gap: '6px', 'flex-shrink': '0' }}>
+              <button type="button" class="btn-ghost" onClick={handlePickFolder}>
+                浏览…
+              </button>
+              <button
+                type="button"
+                class="btn-primary"
+                disabled={migrating() || loading()}
+                onClick={handleMigrate}
+              >
+                {migrating() ? '迁移中…' : '确认迁移'}
+              </button>
+            </div>
+          </div>
+        </Show>
+        <DbBackupSection onBackedUp={() => void loadStats()} />
+      </div>
+
+      {/* 缓存明细 */}
+      <div class="seq-inset-label">
+        <span>缓存明细</span>
+        <span>自选、配置与账本不受清理影响</span>
+      </div>
+      <div class="seq-inset-group">
+        <div class="seq-row">
+          <div class="seq-row-text">
+            <div class="seq-row-title">
+              <span class="seq-ind-dot" style={{ background: '#3b82f6', 'margin-right': '6px' }} />
+              历史分时归档
+            </div>
+            <div class="seq-row-desc">{stats()?.historyTrendDayCount ?? 0} 个单日 240 点分时</div>
+          </div>
+          <div class="seq-inline-unit">
+            <span class="mono" style={{ color: 'var(--fg)' }}>{fmtBytes(stats()?.historyTrendSizeBytes ?? 0)}</span>
+            <button type="button" class="btn-ghost" onClick={() => void handleClear('history_trend', '历史分时归档')}>
+              清理
+            </button>
+          </div>
+        </div>
+        <div class="seq-row">
+          <div class="seq-row-text">
+            <div class="seq-row-title">
+              <span class="seq-ind-dot" style={{ background: '#f59e0b', 'margin-right': '6px' }} />
+              运行与审计日志
+            </div>
+            <div class="seq-row-desc">保留当前活跃会话日志</div>
+          </div>
+          <div class="seq-inline-unit">
+            <span class="mono" style={{ color: 'var(--fg)' }}>{fmtBytes(stats()?.logsSizeBytes ?? 0)}</span>
+            <button type="button" class="btn-ghost" onClick={() => void handleClear('logs', '归档日志文件')}>
+              清理
+            </button>
+          </div>
+        </div>
+        <div class="seq-row">
+          <div class="seq-row-text">
+            <div class="seq-row-title">
+              <span class="seq-ind-dot" style={{ background: '#10b981', 'margin-right': '6px' }} />
+              离线行情保底缓存
+            </div>
+            <div class="seq-row-desc">弱网与秒开保底报价</div>
+          </div>
+          <div class="seq-inline-unit">
+            <span class="mono" style={{ color: 'var(--fg)' }}>{fmtBytes(stats()?.baselineCacheSizeBytes ?? 0)}</span>
+            <button type="button" class="btn-ghost" onClick={() => void handleClear('baseline', '离线行情保底缓存')}>
+              重置
+            </button>
+          </div>
+        </div>
+        <Show when={(stats()?.aiModelsSizeBytes ?? 0) > 0}>
+          <div class="seq-row">
+            <div class="seq-row-text">
+              <div class="seq-row-title">本地 AI 决策模型</div>
+              <div class="seq-row-desc">已下载的离线模型权重</div>
+            </div>
+            <div class="seq-inline-unit">
+              <span class="mono" style={{ color: 'var(--fg)' }}>{fmtBytes(stats()?.aiModelsSizeBytes ?? 0)}</span>
+              <button type="button" class="btn-ghost" onClick={() => void handleClear('ai_models', '本地 AI 决策模型')}>
+                清理
+              </button>
+            </div>
+          </div>
+        </Show>
       </div>
     </div>
   )

@@ -9,33 +9,33 @@ export function HotkeySettingsCard() {
   const { form, setForm } = useSettings()
 
   return (
-    <div class="card">
-      <div class="card-title-row">
-        <h2>
-          <span class="title-icon">⌨️</span>
-          <span>全局热键设置</span>
-        </h2>
+    <>
+      <div class="seq-inset-label">
+        <span>全局热键</span>
+        <span>推荐 Ctrl+Alt 避免与输入法冲突</span>
       </div>
-      <p class="hint">
-        推荐使用 <code>Ctrl+Alt</code> 组合键（避免与 Windows 中文输入法 <code>Ctrl+Shift</code> 冲突）。
-      </p>
-      <For each={HOTKEY_FIELDS}>
-        {([key, label, desc]) => (
-          <div class="field hotkey-field">
-            <div class="hotkey-label-group">
-              <label for={`key-${key}`}>{label}</label>
-              <span class="hotkey-sub-desc">{desc}</span>
+      <div class="seq-inset-group">
+        <For each={HOTKEY_FIELDS}>
+          {([key, label, desc]) => (
+            <div class="seq-row stack-narrow">
+              <div class="seq-row-text">
+                <label class="seq-row-title" for={`key-${key}`}>
+                  {label}
+                </label>
+                <div class="seq-row-desc">{desc}</div>
+              </div>
+              <input
+                id={`key-${key}`}
+                type="text"
+                class="seq-hotkey-input"
+                spellcheck={false}
+                value={form.hotkeys[key]}
+                onInput={(e) => setForm('hotkeys', key, e.currentTarget.value)}
+              />
             </div>
-            <input
-              id={`key-${key}`}
-              type="text"
-              spellcheck={false}
-              value={form.hotkeys[key]}
-              onInput={(e) => setForm('hotkeys', key, e.currentTarget.value)}
-            />
-          </div>
-        )}
-      </For>
-    </div>
+          )}
+        </For>
+      </div>
+    </>
   )
 }

@@ -6,7 +6,7 @@
 
 import { createSignal, type Accessor } from 'solid-js'
 import { getSavedTrendSubmode, STORAGE_KEY_TREND_SUBMODE } from '../components/FooterControls'
-import type { DayTrend, MultiDayTrend, Trend } from '../types'
+import type { DayTrend, KlinePeriod, MiniWheelMode, MultiDayTrend, Trend } from '../types'
 import type { MiniMode } from './MiniBody'
 
 export const MIN_TREND_DAYS = 1
@@ -90,6 +90,10 @@ export interface UseMultiDayZoomParams {
   availableDays: Accessor<number>
   onClearHover: () => void
   throttleMs?: number
+  wheelMode?: Accessor<MiniWheelMode>
+  klinePeriod?: Accessor<KlinePeriod>
+  onSelectPeriod?: (p: KlinePeriod) => void
+  onStepStock?: (delta: 1 | -1) => void
 }
 
 export function useMultiDayZoom(params: UseMultiDayZoomParams) {
@@ -130,8 +134,13 @@ export function useMultiDayZoom(params: UseMultiDayZoomParams) {
   }
 
   const handleChartWheel = (e: WheelEvent) => {
-    // Yield to history drill-down navigation and K-line zoom
-    if (params.isDrilling() || params.activeMode() === 'kline') return
+    // Yield to history drill-down navigation
+    if (params.isDrilling()) return
+
+    const mode: MiniWheelMode = params.wheelMode?.() ?? 'multiday'
+    if (mode === 'off') return
+
+    if (mode === 'multiday' && params.activeMode() === 'kline') return
 
     e.preventDefault()
     e.stopPropagation()
@@ -139,6 +148,62 @@ export function useMultiDayZoom(params: UseMultiDayZoomParams) {
     const now = Date.now()
     const throttle = params.throttleMs ?? DEFAULT_WHEEL_THROTTLE_MS
     if (now - lastWheelAt < throttle) return
+
+    if (mode === 'switch_stock') {
+      if (e.deltaY === 0) return
+      lastWheelAt = now
+      params.onClearHover()
+      params.onStepStock?.(e.deltaY > 0 ? 1 : -1)
+      return
+    }
+
+    if (mode === 'trend_kline') {
+      lastWheelAt = now
+      params.onClearHover()
+      if (params.activeMode() === 'kline') {
+        selectTrendDays(MIN_TREND_DAYS)
+      } else {
+        params.onSelectPeriod?.('day')
+        params.setManualMode('kline')
+      }
+      return
+    }
+
+    if (mode === 'cycle') {
+      const stages = ['trend', 'five_day', 'kline:day', 'kline:week'] as const
+      const curKey =
+        params.activeMode() === 'kline'
+          ? params.klinePeriod?.() === 'week'
+            ? 'kline:week'
+            : 'kline:day'
+          : params.activeMode() === 'five_day'
+            ? 'five_day'
+            : 'trend'
+      const curIdx = stages.indexOf(curKey)
+      const nextIdx =
+        e.deltaY > 0
+          ? Math.min(stages.length - 1, curIdx + 1)
+          : e.deltaY < 0
+            ? Math.max(0, curIdx - 1)
+            : curIdx
+      if (nextIdx === curIdx) return
+      lastWheelAt = now
+      const target = stages[nextIdx]
+      if (target === 'trend') {
+        selectTrendDays(MIN_TREND_DAYS)
+      } else if (target === 'five_day') {
+        selectTrendDays(MAX_TREND_DAYS)
+      } else if (target === 'kline:day') {
+        params.onClearHover()
+        params.onSelectPeriod?.('day')
+        params.setManualMode('kline')
+      } else {
+        params.onClearHover()
+        params.onSelectPeriod?.('week')
+        params.setManualMode('kline')
+      }
+      return
+    }
 
     const current: TrendDayCount = params.activeMode() === 'five_day' ? trendDays() : MIN_TREND_DAYS
     const maxDays = Math.min(MAX_TREND_DAYS, Math.max(MIN_TREND_DAYS, params.availableDays()))

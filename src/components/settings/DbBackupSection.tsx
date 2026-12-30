@@ -1,6 +1,6 @@
-//! SQLite rolling backup controls in StorageTab.
+//! SQLite rolling backup row inside StorageTab's directory & backup group.
 //!
-//! Complies with AGENTS.md §11 (isolated <=300 lines) and §15 (reuses semantic classes).
+//! Complies with AGENTS.md §11 (isolated <=300 lines) and §15 (semantic tokens).
 
 import { createSignal } from 'solid-js'
 import { backupDatabase, openBackupsFolder } from '../../tauri'
@@ -37,35 +37,28 @@ export function DbBackupSection(props: DbBackupSectionProps) {
   }
 
   return (
-    <div class="storage-card">
-      <div class="storage-card-header">
-        <div class="storage-card-title">
-          <span>📦 数据库备份 (SQLite)</span>
-        </div>
-        <div style={{ display: 'flex', gap: '8px' }}>
-          <button
-            type="button"
-            class="btn-ghost"
-            onClick={() => void openBackupsFolder()}
-            title="打开 backups 备份目录"
-          >
-            📂 打开备份目录
-          </button>
-          <button
-            type="button"
-            class="btn-primary"
-            disabled={backingUp()}
-            onClick={() => void handleBackup()}
-          >
-            {backingUp() ? '备份中…' : '立即备份'}
-          </button>
-        </div>
+    <div class="seq-row stack-narrow">
+      <div class="seq-row-text">
+        <div class="seq-row-title">数据库滚动备份（SQLite）</div>
+        <div class="seq-row-desc">每日首次启动自动快照，滚动保留最新 3 份。</div>
       </div>
-
-      <div class="storage-hint-box">
-        <span>
-          🛡️ 模拟账本、波段策略日志与历史分时已存储于 moyu.db；每日首次启动自动生成压缩快照并滚动保留最新 3 份。
-        </span>
+      <div style={{ display: 'flex', gap: '6px', 'flex-shrink': '0' }}>
+        <button
+          type="button"
+          class="btn-ghost"
+          onClick={() => void openBackupsFolder()}
+          title="打开 backups 备份目录"
+        >
+          打开目录
+        </button>
+        <button
+          type="button"
+          class="btn-primary"
+          disabled={backingUp()}
+          onClick={() => void handleBackup()}
+        >
+          {backingUp() ? '备份中…' : '立即备份'}
+        </button>
       </div>
     </div>
   )

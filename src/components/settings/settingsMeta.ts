@@ -6,25 +6,50 @@
 
 import type { Layout, ThemeOption, VisibilityMode } from '../../types'
 
-export type TabKey = 'watchlist' | 'appearance' | 'alerts' | 'portfolio' | 'ai' | 'seats' | 'storage' | 'system' | 'logs'
+export type TabKey =
+  | 'watchlist'
+  | 'appearance'
+  | 'interaction'
+  | 'alerts'
+  | 'portfolio'
+  | 'ai'
+  | 'seats'
+  | 'storage'
+  | 'system'
+  | 'logs'
+
+export type TabGroupKey = 'watch' | 'analysis' | 'system'
+
+export interface TabGroupInfo {
+  id: TabGroupKey
+  label: string
+}
 
 export interface TabInfo {
   id: TabKey
   label: string
   icon: string
   desc: string
+  group: TabGroupKey
 }
 
+export const TAB_GROUPS: TabGroupInfo[] = [
+  { id: 'watch', label: '看盘' },
+  { id: 'analysis', label: '分析与复盘' },
+  { id: 'system', label: '系统' },
+]
+
 export const TABS: TabInfo[] = [
-  { id: 'watchlist', label: '自选标的', icon: '📊', desc: '数据源与股票池' },
-  { id: 'appearance', label: '外观悬浮', icon: '🎨', desc: '形态与吸附策略' },
-  { id: 'alerts', label: '提醒刷新', icon: '🔔', desc: '频率与到价告警' },
-  { id: 'portfolio', label: '模拟账本', icon: '💰', desc: '多券商模拟与仓位复盘' },
-  { id: 'ai', label: 'AI 决策', icon: '🤖', desc: 'Jev/Laya 决策模型与服务' },
-  { id: 'seats', label: '龙虎席位', icon: '🐉', desc: '游资与机构标记' },
-  { id: 'storage', label: '存储缓存', icon: '💾', desc: '数据目录与缓存管理' },
-  { id: 'system', label: '系统设置', icon: '⚙️', desc: '热键、自启动与版本更新' },
-  { id: 'logs', label: '运行日志', icon: '📋', desc: '异动留痕与运行记录' },
+  { id: 'watchlist', label: '自选标的', icon: '📊', desc: '数据源与股票池', group: 'watch' },
+  { id: 'appearance', label: '外观悬浮', icon: '🎨', desc: '形态与吸附策略', group: 'watch' },
+  { id: 'interaction', label: '交互偏好', icon: '🎛️', desc: '滚轮与搜股交互', group: 'watch' },
+  { id: 'alerts', label: '提醒刷新', icon: '🔔', desc: '频率与到价告警', group: 'watch' },
+  { id: 'portfolio', label: '模拟账本', icon: '💰', desc: '多券商模拟与仓位复盘', group: 'analysis' },
+  { id: 'ai', label: 'AI 决策', icon: '🤖', desc: 'Jev/Laya 决策模型与服务', group: 'analysis' },
+  { id: 'seats', label: '龙虎席位', icon: '🐉', desc: '游资与机构标记', group: 'analysis' },
+  { id: 'storage', label: '存储缓存', icon: '💾', desc: '数据目录与缓存管理', group: 'system' },
+  { id: 'system', label: '系统设置', icon: '⚙️', desc: '热键、自启动与版本更新', group: 'system' },
+  { id: 'logs', label: '运行日志', icon: '📋', desc: '异动留痕与运行记录', group: 'system' },
 ]
 
 export const SOURCE_NOTES: Record<string, string> = {

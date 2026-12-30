@@ -210,15 +210,13 @@ export function SeatsTab() {
 
   return (
     <div class="seats-tab-container">
-      {/* 顶部标题与一键重置 */}
-      <div class="seats-toolbar-header">
+      <div class="seq-pane-head" style={{ display: 'flex', 'align-items': 'center', 'justify-content': 'space-between', gap: '12px' }}>
         <div>
-          <div class="seats-tab-heading">🎯 龙虎榜席位与游资关注池</div>
-          <div class="seats-tab-subheading">
-            统一管理前台「席位雷达」实时扫描目标与龙虎榜明细中的高亮马甲，已关注{' '}
-            <span class="seats-stat-highlight">{entities().length}</span> 路主力，覆盖{' '}
-            <span class="seats-stat-highlight">{totalBranchesCount()}</span> 个营业部。
-          </div>
+          <h2 class="seq-pane-title">龙虎席位</h2>
+          <p class="seq-pane-sub">
+            已关注 <span class="seats-stat-highlight">{entities().length}</span> 路主力，覆盖{' '}
+            <span class="seats-stat-highlight">{totalBranchesCount()}</span> 个营业部
+          </p>
         </div>
         <button
           type="button"
@@ -243,7 +241,7 @@ export function SeatsTab() {
           <input
             type="text"
             class="seats-input seats-filter-input"
-            placeholder="🔍 在已关注席位中过滤…"
+            placeholder="在已关注席位中过滤…"
             value={filterQuery()}
             onInput={(e) => setFilterQuery(e.currentTarget.value)}
           />

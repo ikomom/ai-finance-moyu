@@ -109,6 +109,9 @@ export function Mini(props: { flash: boolean }) {
     onClearHover: () => { setHoveredPoint(null); setHoveredPointExtra(null) },
   })
 
+  const wheelMode = () => s()?.config.miniWheelMode ?? 'off'
+  const showSearch = () => s()?.config.miniShowSearch ?? true
+
   const multiZoom = useMultiDayZoom({
     activeMode,
     setManualMode,
@@ -119,6 +122,20 @@ export function Mini(props: { flash: boolean }) {
       return days && days.length > 0 ? days.length : MAX_TREND_DAYS
     },
     onClearHover: clearHover,
+    wheelMode,
+    klinePeriod: loaders.klinePeriod,
+    onSelectPeriod: loaders.selectPeriod,
+    onStepStock: (delta) => previews.stepCombinedTab(delta),
+  })
+
+  createEffect(() => {
+    if (!showSearch() && previews.previewTabs().length > 0) {
+      for (const p of [...previews.previewTabs()]) {
+        previews.closePreviewTab(p.code)
+      }
+      previews.clearActivePreview()
+      setSelected(0)
+    }
   })
 
   createEffect(() => {
@@ -212,17 +229,19 @@ export function Mini(props: { flash: boolean }) {
       <PillTabs
         prefix={<GroupDropdown />}
         suffix={
-          <MiniSearchBar
-            watchlist={s()?.config.watchlist ?? []}
-            previewTabs={previews.previewTabs()}
-            onSelectResult={(res) => {
-              drill.clearHistoryDrill()
-              previews.openFromSearch(res)
-            }}
-            onQuickAdd={(res) => {
-              void previews.promoteToWatchlist({ code: res.code, name: res.name, category: res.category })
-            }}
-          />
+          <Show when={showSearch()}>
+            <MiniSearchBar
+              watchlist={s()?.config.watchlist ?? []}
+              previewTabs={previews.previewTabs()}
+              onSelectResult={(res) => {
+                drill.clearHistoryDrill()
+                previews.openFromSearch(res)
+              }}
+              onQuickAdd={(res) => {
+                void previews.promoteToWatchlist({ code: res.code, name: res.name, category: res.category })
+              }}
+            />
+          </Show>
         }
         items={combinedTabs()}
         selectedIndex={activeTabIndex()}

@@ -1,4 +1,4 @@
-//! System Settings Tab (Hotkeys, Autostart, App Updates).
+//! System Settings Tab (2-column wide layout: Hotkeys | Autostart + Updates).
 //!
 //! Complies with AGENTS.md §11 (isolated module, <=300 lines).
 
@@ -10,9 +10,18 @@ import './SystemTab.css'
 export function SystemTab() {
   return (
     <div class="tab-pane">
-      <HotkeySettingsCard />
-      <EnvironmentCard />
-      <AppUpdateCard />
+      <div class="seq-pane-head">
+        <h2 class="seq-pane-title">系统设置</h2>
+      </div>
+      <div class="seq-sys-grid">
+        <div>
+          <HotkeySettingsCard />
+        </div>
+        <div class="seq-sys-side">
+          <EnvironmentCard />
+          <AppUpdateCard />
+        </div>
+      </div>
     </div>
   )
 }

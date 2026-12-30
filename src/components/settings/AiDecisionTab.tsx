@@ -183,26 +183,20 @@ export function AiDecisionTab() {
 
   return (
     <div class="tab-pane">
-      {/* 1. 决策模式互斥选择 */}
-      <div class="card">
-        <div class="card-title-row">
-          <h2>
-            <span class="title-icon">🤖</span>
-            <span>AI 决策引擎模式 (Jev / Laya System-1)</span>
-          </h2>
-          <span class="card-badge">双路严格互斥</span>
-        </div>
-        <p class="hint">
-          穿透大盘与盘口异动，极速研判主力诱多嫌疑、操盘动作建议与走势归因。选择线上服务时自动停止本地进程释放端口。
-        </p>
+      <div class="seq-pane-head" style={{ display: 'flex', 'align-items': 'center', 'justify-content': 'space-between', gap: '10px' }}>
+        <h2 class="seq-pane-title">AI 决策</h2>
+        <span style={{ 'font-size': '11.5px', color: serviceStatus()?.running ? 'var(--seq-switch-on)' : 'var(--muted)' }}>
+          {serviceStatus()?.running ? `● 监听中 (端口 ${serviceStatus()?.port})` : '● 未运行'}
+        </span>
+      </div>
 
-        <div class="ai-mode-selector">
+      {/* 1. 决策模式互斥选择（直接平铺，去外层套娃卡片） */}
+      <div class="ai-mode-selector" style={{ 'margin-bottom': '12px' }}>
           <div
             class={`ai-mode-option ${mode() === 'disabled' ? 'active' : ''}`}
             onClick={() => void handleSelectMode('disabled')}
           >
             <div class="ai-mode-head">
-              <span>🚫</span>
               <span>停用 AI 决策</span>
             </div>
             <div class="ai-mode-desc">仅保留内置传统指标，不启用大模型研判</div>
@@ -213,7 +207,6 @@ export function AiDecisionTab() {
             onClick={() => void handleSelectMode('local')}
           >
             <div class="ai-mode-head">
-              <span>💻</span>
               <span>本地模型服务</span>
             </div>
             <div class="ai-mode-desc">自设独立端口运行 Laya 本地模型，隐私零泄露</div>
@@ -224,12 +217,10 @@ export function AiDecisionTab() {
             onClick={() => void handleSelectMode('online')}
           >
             <div class="ai-mode-head">
-              <span>☁️</span>
               <span>线上模型服务</span>
             </div>
             <div class="ai-mode-desc">直连兼容 OpenAI 规范的 Jev / OpenRouter 接口</div>
           </div>
-        </div>
       </div>
 
       {/* 2. 本地模型配置面板 */}

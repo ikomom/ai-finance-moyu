@@ -303,6 +303,7 @@ describe('Mini layout', () => {
     const snap = snapshotWith({
       config: {
         ...base.config,
+        miniWheelMode: 'multiday',
         watchlist: [
           ...base.config.watchlist,
           { code: 'sz300750', name: '宁德时代', costPrice: null, shares: null, priceLines: [] },

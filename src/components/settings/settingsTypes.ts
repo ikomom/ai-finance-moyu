@@ -19,6 +19,8 @@ export interface SettingsContextValue {
   positions: Accessor<PortfolioPosition[]>
   activeTab: Accessor<TabKey>
   setActiveTab: Setter<TabKey>
+  hasNewBadge: (tab: TabKey) => boolean
+  markTabSeen: (tab: TabKey) => void
   msg: Accessor<{ text: string; kind: '' | 'ok' | 'bad' }>
   say: (text: string, kind?: '' | 'ok' | 'bad') => void
 

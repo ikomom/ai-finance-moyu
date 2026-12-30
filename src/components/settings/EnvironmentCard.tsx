@@ -8,25 +8,27 @@ export function EnvironmentCard() {
   const { form, setForm } = useSettings()
 
   return (
-    <div class="card">
-      <div class="card-title-row">
-        <h2>
-          <span class="title-icon">⚙️</span>
-          <span>系统环境行为</span>
-        </h2>
+    <>
+      <div class="seq-inset-label">
+        <span>启动行为</span>
       </div>
-      <div style="margin-top: 10px;">
-        <label class="switch-label">
-          <input
-            type="checkbox"
-            class="switch-input"
-            checked={form.autostart}
-            onChange={(e) => setForm('autostart', e.currentTarget.checked)}
+      <div class="seq-inset-group">
+        <div class="seq-row">
+          <div class="seq-row-text">
+            <div class="seq-row-title">开机自动启动挂件</div>
+            <div class="seq-row-desc">登录后在后台静默就绪。</div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={form.autostart}
+            aria-label="开机自动启动挂件"
+            class="seq-switch"
+            classList={{ on: form.autostart }}
+            onClick={() => setForm('autostart', !form.autostart)}
           />
-          <span class="switch-slider" />
-          <span>开机自动在后台启动挂件</span>
-        </label>
+        </div>
       </div>
-    </div>
+    </>
   )
 }

@@ -142,12 +142,22 @@ pub struct Config {
     /// Minute volume bar scaling mode: "linear" (default) | "sqrt".
     #[serde(default)]
     pub volume_scale_mode: VolumeScaleMode,
+    /// Mini chart canvas mouse-wheel mode: "off" (default) | "multiday" | "trend_kline" | "cycle".
+    #[serde(default = "default_mini_wheel_mode")]
+    pub mini_wheel_mode: String,
+    /// Whether to display the top-right stock search bar in Mini layout.
+    #[serde(default = "default_true")]
+    pub mini_show_search: bool,
     /// Schema version for automated lossless data migrations.
     #[serde(default = "default_schema_version", alias = "schema_version")]
     pub schema_version: u32,
 }
 
 pub const CONFIG_SCHEMA_VERSION: u32 = 2;
+
+fn default_mini_wheel_mode() -> String {
+    "off".to_string()
+}
 
 fn default_schema_version() -> u32 {
     CONFIG_SCHEMA_VERSION
@@ -187,6 +197,8 @@ impl Default for Config {
             active_group_id: None,
             custom_seats: default_custom_seats_cfg(),
             volume_scale_mode: VolumeScaleMode::default(),
+            mini_wheel_mode: default_mini_wheel_mode(),
+            mini_show_search: true,
             schema_version: CONFIG_SCHEMA_VERSION,
         }
     }

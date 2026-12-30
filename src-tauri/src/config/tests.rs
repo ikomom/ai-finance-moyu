@@ -319,6 +319,22 @@
         assert_eq!(c.theme, "dark");
     }
 
+    #[test]
+    fn mini_interaction_prefs_default_and_sanitize() {
+        let legacy = r#"{"watchlist":[]}"#;
+        let mut cfg: Config = serde_json::from_str(legacy).expect("legacy config parses");
+        assert_eq!(cfg.mini_wheel_mode, "off");
+        assert!(cfg.mini_show_search);
+
+        cfg.mini_wheel_mode = "switch_stock".into();
+        cfg.sanitize();
+        assert_eq!(cfg.mini_wheel_mode, "switch_stock");
+
+        cfg.mini_wheel_mode = "bogus".into();
+        cfg.sanitize();
+        assert_eq!(cfg.mini_wheel_mode, "off");
+    }
+
 
     #[test]
     fn test_custom_seats_defaults_when_absent() {

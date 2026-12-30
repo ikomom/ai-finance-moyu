@@ -119,7 +119,7 @@ export function AiLocalCard(props: AiLocalCardProps) {
               title="在文件资源管理器中打开模型存储目录"
               onClick={() => void props.onOpenDir()}
             >
-              📁 打开目录
+              打开目录
             </button>
           </Show>
         </div>

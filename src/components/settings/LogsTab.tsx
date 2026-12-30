@@ -72,56 +72,52 @@ export function LogsTab() {
   }
 
   return (
-    <div class="tab-pane log-tab-pane">
-      <div class="card log-card">
-        <div class="card-title-row">
-          <h2>运行日志与异动留痕</h2>
-          <div class="log-actions">
-            <button
-              type="button"
-              class="btn-sm btn-ghost"
-              title="在 Windows 资源管理器中打开日志文件目录"
-              onClick={() => void handleOpenLogDir()}
-            >
-              📁 打开日志目录
-            </button>
-            <button
-              type="button"
-              class="btn-sm btn-ghost"
-              disabled={logLoading()}
-              title="立即从后端拉取最新日志"
-              onClick={() => void fetchLogs()}
-            >
-              {logLoading() ? '🔄 刷新中…' : '🔄 刷新'}
-            </button>
-            <button
-              type="button"
-              class="btn-sm btn-ghost btn-danger-ghost"
-              title="清空当前内存中的日志缓冲区"
-              onClick={() => void handleClearLogs()}
-            >
-              🗑️ 清空记录
-            </button>
-          </div>
+    <div class="seq-log-console">
+      <div class="seq-pane-head" style={{ display: 'flex', 'align-items': 'center', 'justify-content': 'space-between', gap: '10px', 'margin-bottom': '10px' }}>
+        <h2 class="seq-pane-title">运行日志</h2>
+        <div class="log-actions">
+          <button
+            type="button"
+            class="btn-sm btn-ghost"
+            title="在 Windows 资源管理器中打开日志文件目录"
+            onClick={() => void handleOpenLogDir()}
+          >
+            打开目录
+          </button>
+          <button
+            type="button"
+            class="btn-sm btn-ghost"
+            disabled={logLoading()}
+            title="立即从后端拉取最新日志"
+            onClick={() => void fetchLogs()}
+          >
+            {logLoading() ? '刷新中…' : '刷新'}
+          </button>
+          <button
+            type="button"
+            class="btn-sm btn-ghost btn-danger-ghost"
+            title="清空当前内存中的日志缓冲区"
+            onClick={() => void handleClearLogs()}
+          >
+            清空
+          </button>
         </div>
-        <p class="hint">
-          关键事件（盘中异动、集合竞价诊断、时段变迁、网络故障）均已持久化滚动留痕于本地 <code>%APPDATA%/.../logs/app.log</code>，自动轮转备份。
-        </p>
+      </div>
 
-        {/* Filter toolbar */}
+      {/* Filter toolbar */}
         <div class="log-toolbar">
           <div class="log-categories">
             <For
               each={[
                 { id: 'ALL', label: '全部' },
-                { id: 'ALERT', label: '🚨 盘中异动' },
-                { id: 'AUCTION', label: '⚖️ 集合竞价' },
-                { id: 'SESSION', label: '🕒 时段变迁' },
-                { id: 'TRADE', label: '💰 交易活动' },
-                { id: 'AI', label: '🤖 AI决策' },
-                { id: 'NET', label: '🌐 接口网络' },
-                { id: 'SYSTEM', label: '⚙️ 系统配置' },
-                { id: 'WARN_ERROR', label: '⚠️ 异常告警' },
+                { id: 'ALERT', label: '盘中异动' },
+                { id: 'AUCTION', label: '集合竞价' },
+                { id: 'SESSION', label: '时段变迁' },
+                { id: 'TRADE', label: '交易活动' },
+                { id: 'AI', label: 'AI决策' },
+                { id: 'NET', label: '接口网络' },
+                { id: 'SYSTEM', label: '系统配置' },
+                { id: 'WARN_ERROR', label: '异常告警' },
               ]}
             >
               {(cat) => (
@@ -190,10 +186,9 @@ export function LogsTab() {
         </div>
 
         <div class="log-footer-note">
-          <span>💡 内存环形缓冲区保留最近 200 条，文件归档上限 5MB × 3 份。</span>
+          <span>内存保留最近 200 条，归档上限 5MB × 3 份。</span>
           <span>当前匹配: {filteredLogs().length} 条</span>
         </div>
-      </div>
     </div>
   )
 }

@@ -277,6 +277,8 @@ export interface ThemeOption {
   }
 }
 
+export type MiniWheelMode = 'off' | 'multiday' | 'trend_kline' | 'cycle' | 'switch_stock'
+
 export interface Config {
   watchlist: WatchItem[]
   layout: Layout
@@ -299,6 +301,8 @@ export interface Config {
   aiDecision?: AiDecisionConfig
   enablePortfolio?: boolean
   volumeScaleMode?: VolumeScaleMode
+  miniWheelMode?: MiniWheelMode
+  miniShowSearch?: boolean
   groups?: WatchGroup[]
   activeGroupId?: string | null
   customSeats?: Array<{

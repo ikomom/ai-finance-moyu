@@ -116,6 +116,12 @@ impl Config {
 
         // Indicator config sanitization
         if !matches!(
+            self.mini_wheel_mode.as_str(),
+            "off" | "multiday" | "trend_kline" | "cycle" | "switch_stock"
+        ) {
+            self.mini_wheel_mode = "off".into();
+        }
+        if !matches!(
             self.indicator_config.preset.as_str(),
             "ultra_short" | "classic" | "swing" | "custom"
         ) {
