@@ -20,8 +20,10 @@ export interface KlineCanvasProps {
   trades?: TradeRecord[]
   subchartMode?: 'vol' | 'macd'
   overlayMode?: 'ma' | 'expma'
-  maPeriods?: [number, number, number]
-  expmaPeriods?: [number, number]
+  maPeriods?: number[]
+  maColors?: string[]
+  expmaPeriods?: number[]
+  expmaColors?: string[]
   macdParams?: [number, number, number]
   period?: string
   drillableDates?: string[]
@@ -262,7 +264,10 @@ export function KlineCanvas(props: KlineCanvasProps) {
     props.costPrice
     props.subchartMode
     props.overlayMode
+    props.maPeriods
+    props.maColors
     props.expmaPeriods
+    props.expmaColors
     visibleCount()
     offsetRight()
     hoveredIndex()

@@ -20,8 +20,10 @@ export interface KlineDrawProps {
   subchartMode?: 'vol' | 'macd'
   overlayMode?: 'ma' | 'expma'
   macdParams?: [number, number, number]
-  maPeriods?: [number, number, number]
-  expmaPeriods?: [number, number]
+  maPeriods?: number[]
+  maColors?: string[]
+  expmaPeriods?: number[]
+  expmaColors?: string[]
   costPrice?: number | null
   priceLines?: PriceLine[]
   trades?: TradeRecord[]
@@ -113,7 +115,9 @@ export function drawKline(ctxIn: KlineDrawContext): void {
     for (const b of slice) {
       if (b.low < minP) minP = b.low
       if (b.high > maxP) maxP = b.high
-      const overlays = isExpma ? [b.exp1, b.exp2] : [b.ma5, b.ma10, b.ma20]
+      const overlays = isExpma
+        ? (b.expmaValues ?? [b.exp1, b.exp2])
+        : (b.maValues ?? [b.ma5, b.ma10, b.ma20])
       for (const v of overlays) {
         if (v != null && v < minP) minP = v
         if (v != null && v > maxP) maxP = v

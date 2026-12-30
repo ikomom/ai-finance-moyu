@@ -42,8 +42,10 @@ import { createMiniDerived } from './useMiniDerived'
 export type MiniMode = 'trend' | 'five_day' | 'kline' | 'auction'
 
 export interface MiniIndicatorParams {
-  ma: [number, number, number]
-  expma: [number, number]
+  ma: number[]
+  maColors: string[]
+  expma: number[]
+  expmaColors: string[]
   macd: [number, number, number]
 }
 
@@ -253,7 +255,9 @@ export function MiniBody(props: MiniBodyProps) {
               subchartMode={subchartMode()}
               overlayMode={props.overlayMode?.()}
               maPeriods={indicatorParams().ma}
+              maColors={indicatorParams().maColors}
               expmaPeriods={indicatorParams().expma}
+              expmaColors={indicatorParams().expmaColors}
               macdParams={indicatorParams().macd}
               onToggleOverlayMode={props.onToggleOverlayMode}
               period={props.klinePeriod?.()}

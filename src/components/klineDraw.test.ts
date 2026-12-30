@@ -274,4 +274,126 @@ describe('drawKline', () => {
     // Limit-up cap sits near top of candle (smaller Y) than limit-down cap (larger Y)
     expect(upCaps[0].y).toBeLessThan(downCaps[0].y)
   })
+
+  it('draws arbitrary number of custom MAs using their custom stroke colors', () => {
+    const strokes: string[] = []
+    const target: Record<string, unknown> = {
+      canvas: undefined,
+      strokeStyle: '',
+      measureText: () => ({ width: 10 }),
+      createLinearGradient: () => ({ addColorStop: () => {} }),
+      getImageData: () => ({ data: new Uint8ClampedArray(4) }),
+      stroke() {
+        strokes.push(String(target.strokeStyle))
+      },
+    }
+    const ctx = new Proxy(target, {
+      get(obj, prop: string) {
+        if (prop in obj) return obj[prop]
+        return () => undefined
+      },
+      set(obj, prop: string, val) {
+        obj[prop] = val
+        return true
+      },
+    })
+    const canvas = {
+      width: 0,
+      height: 0,
+      clientWidth: 500,
+      clientHeight: 260,
+      dataset: {} as Record<string, string>,
+      getBoundingClientRect: () => ({ width: 500, height: 260, top: 0, left: 0, right: 500, bottom: 260 }),
+      getContext: () => ctx,
+    } as unknown as HTMLCanvasElement
+
+    const customBars = bars(25).map((b, i) => ({
+      ...b,
+      maValues: [10 + i * 0.05, 10 + i * 0.04, 10 + i * 0.03, 10 + i * 0.02, 10 + i * 0.01],
+    }))
+    const customColors = ['#ff1111', '#22ff22', '#3333ff', '#ff00ff', '#00ffff']
+
+    drawKline({
+      canvas,
+      props: {
+        subchartMode: 'vol',
+        maPeriods: [5, 10, 20, 30, 60],
+        maColors: customColors,
+      },
+      bars: customBars,
+      quote,
+      hoveredIndex: null,
+      visibleCount: 25,
+      offsetRight: 0,
+    })
+
+    for (const c of customColors) {
+      expect(strokes).toContain(c)
+    }
+  })
+
+  it('draws dynamic multi-line EXPMA curves with custom colors when overlayMode is expma', () => {
+    const strokes: string[] = []
+    const texts: string[] = []
+    const target: Record<string, unknown> = {
+      canvas: undefined,
+      strokeStyle: '',
+      fillStyle: '',
+      measureText: () => ({ width: 10 }),
+      createLinearGradient: () => ({ addColorStop: () => {} }),
+      getImageData: () => ({ data: new Uint8ClampedArray(4) }),
+      stroke() {
+        strokes.push(String(target.strokeStyle))
+      },
+      fillText(txt: string) {
+        texts.push(txt)
+      },
+    }
+    const ctx = new Proxy(target, {
+      get(obj, prop: string) {
+        if (prop in obj) return obj[prop]
+        return () => undefined
+      },
+      set(obj, prop: string, val) {
+        obj[prop] = val
+        return true
+      },
+    })
+    const canvas = {
+      width: 0,
+      height: 0,
+      clientWidth: 500,
+      clientHeight: 260,
+      dataset: {} as Record<string, string>,
+      getBoundingClientRect: () => ({ width: 500, height: 260, top: 0, left: 0, right: 500, bottom: 260 }),
+      getContext: () => ctx,
+    } as unknown as HTMLCanvasElement
+
+    const expBars = bars(20).map((b, i) => ({
+      ...b,
+      expmaValues: [10 + i * 0.06, 10 + i * 0.05, 10 + i * 0.04, 10 + i * 0.03],
+    }))
+    const customExpColors = ['#e11d48', '#2563eb', '#16a34a', '#9333ea']
+
+    drawKline({
+      canvas,
+      props: {
+        subchartMode: 'vol',
+        overlayMode: 'expma',
+        expmaPeriods: [5, 10, 20, 60],
+        expmaColors: customExpColors,
+      },
+      bars: expBars,
+      quote,
+      hoveredIndex: null,
+      visibleCount: 20,
+      offsetRight: 0,
+    })
+
+    for (const c of customExpColors) {
+      expect(strokes).toContain(c)
+    }
+    expect(texts.some((t) => t.startsWith('EXP5:'))).toBe(true)
+    expect(texts.some((t) => t.startsWith('EXP60:'))).toBe(true)
+  })
 })

@@ -105,7 +105,9 @@ describe('indicator parameter resolution', () => {
   it('falls back to the classic preset', () => {
     expect(resolveIndicatorParams(null, null)).toEqual({
       ma: [5, 10, 20],
+      maColors: ['#f59e0b', '#c084fc', '#38bdf8'],
       expma: [12, 50],
+      expmaColors: ['#f59e0b', '#a855f7'],
       macd: [12, 26, 9],
       mainOverlay: 'ma',
     })
@@ -115,17 +117,22 @@ describe('indicator parameter resolution', () => {
     const item = {
       code: 'sh600000',
       indicatorMode: 'custom' as const,
-      customMa: [3, 7, 21] as [number, number, number],
+      customMa: [3, 7, 21, 55],
+      customMaColors: ['#ff0000', '#00ff00', '#0000ff', '#ff00ff'],
+      customExpma: [5, 10, 20, 60],
+      customExpmaColors: ['#111111', '#222222', '#333333', '#444444'],
       customMacd: [6, 13, 5] as [number, number, number],
     }
     const global = {
       preset: 'classic' as const,
-      ma: [5, 10, 20] as [number, number, number],
+      ma: [5, 10, 20],
       macd: [12, 26, 9] as [number, number, number],
     }
     expect(resolveIndicatorParams(item, global)).toEqual({
-      ma: [3, 7, 21],
-      expma: [12, 50],
+      ma: [3, 7, 21, 55],
+      maColors: ['#ff0000', '#00ff00', '#0000ff', '#ff00ff'],
+      expma: [5, 10, 20, 60],
+      expmaColors: ['#111111', '#222222', '#333333', '#444444'],
       macd: [6, 13, 5],
       mainOverlay: 'ma',
     })

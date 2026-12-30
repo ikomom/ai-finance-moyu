@@ -1,5 +1,7 @@
 import { Show } from 'solid-js'
 import type { StockIndicatorMode, WatchItem } from '../../types'
+import { resolveExpmaColors, resolveMaColors } from '../../utils/maPalette'
+import { MaListEditor } from '../settings/MaListEditor'
 
 export interface WatchIndicatorSectionProps {
   item: WatchItem
@@ -75,73 +77,49 @@ export function WatchIndicatorSection(props: WatchIndicatorSectionProps) {
             >
               🌊 中线波段 (10/30/60 · EXP 12/60 · 19/39/9)
             </button>
+            <button
+              type="button"
+              class="quick-fill-chip"
+              onClick={() => {
+                props.onUpdate({
+                  customMa: [5, 10, 20, 60, 120],
+                  customMaColors: resolveMaColors(5, props.item.customMaColors),
+                })
+                props.onToast?.('已填入「经典五线 (5/10/20/60/120)」MA 均线', 'ok')
+              }}
+            >
+              📈 经典五线MA (5/10/20/60/120)
+            </button>
+            <button
+              type="button"
+              class="quick-fill-chip"
+              onClick={() => {
+                props.onUpdate({
+                  customExpma: [5, 10, 20, 60],
+                  customExpmaColors: resolveExpmaColors(4, props.item.customExpmaColors),
+                })
+                props.onToast?.('已填入「四线 EXPMA (5/10/20/60)」', 'ok')
+              }}
+            >
+              ✨ 四线EXP (5/10/20/60)
+            </button>
           </div>
-          <div class="custom-group">
-            <span class="custom-title">MA 周期:</span>
-            <input
-              type="number"
-              min="1"
-              max="250"
-              value={props.item.customMa?.[0] ?? 5}
-              onInput={(e) => {
-                const v = Math.max(1, Math.min(250, Number(e.currentTarget.value) || 5))
-                const ma = props.item.customMa ? [...props.item.customMa] : [5, 10, 20]
-                ma[0] = v
-                props.onUpdate({ customMa: ma as [number, number, number] })
-              }}
-            />
-            <input
-              type="number"
-              min="1"
-              max="250"
-              value={props.item.customMa?.[1] ?? 10}
-              onInput={(e) => {
-                const v = Math.max(1, Math.min(250, Number(e.currentTarget.value) || 10))
-                const ma = props.item.customMa ? [...props.item.customMa] : [5, 10, 20]
-                ma[1] = v
-                props.onUpdate({ customMa: ma as [number, number, number] })
-              }}
-            />
-            <input
-              type="number"
-              min="1"
-              max="250"
-              value={props.item.customMa?.[2] ?? 20}
-              onInput={(e) => {
-                const v = Math.max(1, Math.min(250, Number(e.currentTarget.value) || 20))
-                const ma = props.item.customMa ? [...props.item.customMa] : [5, 10, 20]
-                ma[2] = v
-                props.onUpdate({ customMa: ma as [number, number, number] })
-              }}
-            />
-          </div>
-          <div class="custom-group">
-            <span class="custom-title">EXPMA (快/慢):</span>
-            <input
-              type="number"
-              min="1"
-              max="250"
-              value={props.item.customExpma?.[0] ?? 12}
-              onInput={(e) => {
-                const v = Math.max(1, Math.min(250, Number(e.currentTarget.value) || 12))
-                const expma = props.item.customExpma ? [...props.item.customExpma] : [12, 50]
-                expma[0] = v
-                props.onUpdate({ customExpma: expma as [number, number] })
-              }}
-            />
-            <input
-              type="number"
-              min="1"
-              max="250"
-              value={props.item.customExpma?.[1] ?? 50}
-              onInput={(e) => {
-                const v = Math.max(1, Math.min(250, Number(e.currentTarget.value) || 50))
-                const expma = props.item.customExpma ? [...props.item.customExpma] : [12, 50]
-                expma[1] = v
-                props.onUpdate({ customExpma: expma as [number, number] })
-              }}
-            />
-          </div>
+          <MaListEditor
+            kind="ma"
+            periods={props.item.customMa?.length ? props.item.customMa : [5, 10, 20]}
+            colors={props.item.customMaColors}
+            onChange={(nextPeriods, nextColors) => {
+              props.onUpdate({ customMa: nextPeriods, customMaColors: nextColors })
+            }}
+          />
+          <MaListEditor
+            kind="expma"
+            periods={props.item.customExpma?.length ? props.item.customExpma : [12, 50]}
+            colors={props.item.customExpmaColors}
+            onChange={(nextPeriods, nextColors) => {
+              props.onUpdate({ customExpma: nextPeriods, customExpmaColors: nextColors })
+            }}
+          />
           <div class="custom-group">
             <span class="custom-title">MACD (快/慢/信号):</span>
             <input

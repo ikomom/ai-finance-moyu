@@ -1,10 +1,13 @@
 import { Show } from 'solid-js'
+import { resolveExpmaColors, resolveMaColors } from '../../utils/maPalette'
+import { MaListEditor } from './MaListEditor'
 import { useSettings } from './SettingsContext'
 
 export function IndicatorConfigCard() {
   const { form, setForm, say } = useSettings()
   const mainOverlay = () => form.indicatorConfig?.mainOverlay ?? 'ma'
-  const ensureExpma = () => form.indicatorConfig?.expma ?? [12, 50]
+  const ensureExpma = () => (form.indicatorConfig?.expma?.length ? [...form.indicatorConfig.expma] : [12, 50])
+  const ensureMa = () => (form.indicatorConfig?.ma?.length ? [...form.indicatorConfig.ma] : [5, 10, 20])
 
   return (
     <div class="card">
@@ -29,7 +32,7 @@ export function IndicatorConfigCard() {
             <span class="opt-name">默认主图：普通 MA</span>
             <span class="opt-badge">简单均线</span>
           </div>
-          <p class="opt-desc">显示 MA 3条简单移动平均线（点击 K 线左上角图例可随时秒切）</p>
+          <p class="opt-desc">显示自定义数量（1~8 条）简单移动平均线与自定义配色（点击 K 线左上角图例可随时秒切）</p>
         </div>
         <div
           class="opt-card"
@@ -42,7 +45,7 @@ export function IndicatorConfigCard() {
             <span class="opt-name">默认主图：EXPMA</span>
             <span class="opt-badge">指数均线</span>
           </div>
-          <p class="opt-desc">显示 EXPMA 2条指数平滑均线，反应更快、假交叉更少</p>
+          <p class="opt-desc">显示自定义数量（1~8 条）指数平滑均线与自定义配色，反应更快、假交叉更少</p>
         </div>
       </div>
 
@@ -129,7 +132,7 @@ export function IndicatorConfigCard() {
             <span class="opt-name">自定义参数</span>
             <span class="opt-badge">高级定制</span>
           </div>
-          <p class="opt-desc">自由定义 K 线均线周期（MA / EXPMA）与 MACD 响应参数</p>
+          <p class="opt-desc">自由增删 MA / EXPMA 均线数量（1~8 条）、自定义每条周期与颜色，以及 MACD 参数</p>
 
           <Show when={form.indicatorConfig?.preset === 'custom'}>
             <div class="custom-indicator-inputs" style="margin-top: 8px;" onClick={(e) => e.stopPropagation()}>
@@ -140,71 +143,84 @@ export function IndicatorConfigCard() {
                   class="quick-fill-chip"
                   onClick={() => {
                     setForm('indicatorConfig', 'ma', [3, 5, 10])
+                    setForm('indicatorConfig', 'maColors', resolveMaColors(3, form.indicatorConfig?.maColors))
                     setForm('indicatorConfig', 'expma', [5, 20])
+                    setForm('indicatorConfig', 'expmaColors', resolveExpmaColors(2, form.indicatorConfig?.expmaColors))
                     setForm('indicatorConfig', 'macd', [6, 13, 5])
                     say('已快捷填入「极速超短」参数', 'ok')
                   }}
                 >
-                  ⚡ 极速超短 (3/5/10 · EXP 5/20 · 6/13/5)
+                  ⚡ 极速超短 (3/5/10)
                 </button>
                 <button
                   type="button"
                   class="quick-fill-chip"
                   onClick={() => {
                     setForm('indicatorConfig', 'ma', [5, 10, 20])
+                    setForm('indicatorConfig', 'maColors', resolveMaColors(3, form.indicatorConfig?.maColors))
                     setForm('indicatorConfig', 'expma', [12, 50])
+                    setForm('indicatorConfig', 'expmaColors', resolveExpmaColors(2, form.indicatorConfig?.expmaColors))
                     setForm('indicatorConfig', 'macd', [12, 26, 9])
                     say('已快捷填入「经典短线」参数', 'ok')
                   }}
                 >
-                  🎯 经典短线 (5/10/20 · EXP 12/50 · 12/26/9)
+                  🎯 经典短线 (5/10/20)
                 </button>
                 <button
                   type="button"
                   class="quick-fill-chip"
                   onClick={() => {
                     setForm('indicatorConfig', 'ma', [10, 30, 60])
+                    setForm('indicatorConfig', 'maColors', resolveMaColors(3, form.indicatorConfig?.maColors))
                     setForm('indicatorConfig', 'expma', [12, 60])
+                    setForm('indicatorConfig', 'expmaColors', resolveExpmaColors(2, form.indicatorConfig?.expmaColors))
                     setForm('indicatorConfig', 'macd', [19, 39, 9])
                     say('已快捷填入「中线波段」参数', 'ok')
                   }}
                 >
-                  🌊 中线波段 (10/30/60 · EXP 12/60 · 19/39/9)
+                  🌊 中线波段 (10/30/60)
+                </button>
+                <button
+                  type="button"
+                  class="quick-fill-chip"
+                  onClick={() => {
+                    setForm('indicatorConfig', 'ma', [5, 10, 20, 60, 120])
+                    setForm('indicatorConfig', 'maColors', resolveMaColors(5, form.indicatorConfig?.maColors))
+                    say('已快捷填入「经典五线 (5/10/20/60/120)」MA 均线', 'ok')
+                  }}
+                >
+                  📈 经典五线MA (5/10/20/60/120)
+                </button>
+                <button
+                  type="button"
+                  class="quick-fill-chip"
+                  onClick={() => {
+                    setForm('indicatorConfig', 'expma', [5, 10, 20, 60])
+                    setForm('indicatorConfig', 'expmaColors', resolveExpmaColors(4, form.indicatorConfig?.expmaColors))
+                    say('已快捷填入「四线 EXPMA (5/10/20/60)」', 'ok')
+                  }}
+                >
+                  ✨ 四线EXP (5/10/20/60)
                 </button>
               </div>
-              <div class="custom-group">
-                <span class="custom-title">MA 均线周期:</span>
-                {[0, 1, 2].map((i) => (
-                  <input
-                    type="number"
-                    min="1"
-                    max="250"
-                    value={form.indicatorConfig?.ma?.[i] ?? [5, 10, 20][i]}
-                    onInput={(e) => {
-                      const v = Math.max(1, Math.min(250, Number(e.currentTarget.value) || [5, 10, 20][i]))
-                      setForm('indicatorConfig', 'ma', i, v)
-                    }}
-                  />
-                ))}
-              </div>
-              <div class="custom-group">
-                <span class="custom-title">EXPMA (快/慢):</span>
-                {[0, 1].map((i) => (
-                  <input
-                    type="number"
-                    min="1"
-                    max="250"
-                    value={ensureExpma()[i]}
-                    onInput={(e) => {
-                      const def = [12, 50][i]
-                      const v = Math.max(1, Math.min(250, Number(e.currentTarget.value) || def))
-                      const next: [number, number] = [...ensureExpma()] as [number, number]
-                      next[i] = v
-                      setForm('indicatorConfig', 'expma', next)
-                    }}
-                  />
-                ))}
-              </div>
+              <MaListEditor
+                kind="ma"
+                periods={ensureMa()}
+                colors={form.indicatorConfig?.maColors}
+                onChange={(nextPeriods, nextColors) => {
+                  setForm('indicatorConfig', 'ma', nextPeriods)
+                  setForm('indicatorConfig', 'maColors', nextColors)
+                }}
+              />
+              <MaListEditor
+                kind="expma"
+                periods={ensureExpma()}
+                colors={form.indicatorConfig?.expmaColors}
+                onChange={(nextPeriods, nextColors) => {
+                  setForm('indicatorConfig', 'expma', nextPeriods)
+                  setForm('indicatorConfig', 'expmaColors', nextColors)
+                }}
+              />
               <div class="custom-group">
                 <span class="custom-title">MACD 参数 (快/慢/信号):</span>
                 {[0, 1, 2].map((i) => (

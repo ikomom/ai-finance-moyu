@@ -6,6 +6,7 @@ import {
   computeKLineMacd,
   computeKLineMovingAverages,
   computeMinuteMacd,
+  resolveIndicatorParams,
 } from './indicators'
 import type { KLineBar, TrendPoint } from '../types'
 
@@ -56,6 +57,31 @@ describe('moving averages', () => {
     const b = bars([10, 20])
     computeKLineMovingAverages(b, [2, 3, 4])
     expect(b[1].ma5).toBe(15)
+  })
+
+  it('supports variable 1..8 moving average lines and custom colors via maValues', () => {
+    const b = bars([10, 12, 14, 16, 18, 20])
+    computeKLineMovingAverages(b, [2, 3, 4, 5, 6])
+    expect(b[5].maValues).toEqual([19, 18, 17, 16, 15])
+    // Legacy ma5/ma10/ma20 stay synced to first 3 entries
+    expect(b[5].ma5).toBe(19)
+    expect(b[5].ma10).toBe(18)
+    expect(b[5].ma20).toBe(17)
+
+    // Single MA clears ma10/ma20 safely
+    computeKLineMovingAverages(b, [3])
+    expect(b[5].maValues).toEqual([18])
+    expect(b[5].ma5).toBe(18)
+    expect(b[5].ma10).toBeNull()
+    expect(b[5].ma20).toBeNull()
+
+    // resolveIndicatorParams preserves custom MA count and custom colors
+    const resolved = resolveIndicatorParams(
+      { code: 'sh600000', indicatorMode: 'custom', customMa: [5, 20, 60, 120], customMaColors: ['#112233', '#445566'] },
+      null
+    )
+    expect(resolved.ma).toEqual([5, 20, 60, 120])
+    expect(resolved.maColors).toEqual(['#112233', '#445566', '#38bdf8', '#fb7185'])
   })
 })
 

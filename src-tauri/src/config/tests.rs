@@ -230,21 +230,77 @@
     fn indicator_config_defaults_and_sanitizes() {
         let mut c = Config::default();
         assert_eq!(c.indicator_config.preset, "classic");
-        assert_eq!(c.indicator_config.ma, [5, 10, 20]);
+        assert_eq!(c.indicator_config.ma, vec![5, 10, 20]);
+        assert!(c.indicator_config.ma_colors.is_empty());
+        assert_eq!(c.indicator_config.expma, vec![12, 50]);
+        assert!(c.indicator_config.expma_colors.is_empty());
         assert_eq!(c.indicator_config.macd, [12, 26, 9]);
 
-        // Hand-edited invalid preset and out-of-range params
+        // Hand-edited invalid preset, out-of-range params, >8 MAs/EXPMAs, and bad hex colors
         c.indicator_config.preset = "invalid_preset".into();
-        c.indicator_config.ma = [0, 999, 10];
+        c.indicator_config.ma = vec![0, 999, 10, 30, 60, 120, 250, 5, 99];
+        c.indicator_config.ma_colors = vec!["#FF00AA".into(), "bad-color".into(), "#38bdf8".into()];
+        c.indicator_config.expma = vec![0, 999, 12, 20, 50, 60, 120, 250, 5];
+        c.indicator_config.expma_colors = vec!["#00CCFF".into(), "invalid".into()];
         c.watchlist[0].indicator_mode = Some("unknown_mode".into());
-        c.watchlist[0].custom_ma = Some([0, 1000, 5]);
+        c.watchlist[0].custom_ma = Some(vec![0, 1000, 5, 60]);
+        c.watchlist[0].custom_ma_colors = Some(vec!["#112233".into(), "oops".into()]);
+        c.watchlist[0].custom_expma = Some(vec![0, 500, 20]);
+        c.watchlist[0].custom_expma_colors = Some(vec!["#AABBCC".into(), "nope".into()]);
 
         c.sanitize();
 
         assert_eq!(c.indicator_config.preset, "classic");
-        assert_eq!(c.indicator_config.ma, [1, 250, 10]);
+        assert_eq!(c.indicator_config.ma, vec![1, 250, 10, 30, 60, 120, 250, 5]);
+        assert_eq!(c.indicator_config.ma_colors, vec!["#ff00aa", "#c084fc", "#38bdf8"]);
+        assert_eq!(c.indicator_config.expma, vec![1, 250, 12, 20, 50, 60, 120, 250]);
+        assert_eq!(c.indicator_config.expma_colors, vec!["#00ccff", "#a855f7"]);
         assert_eq!(c.watchlist[0].indicator_mode, None);
-        assert_eq!(c.watchlist[0].custom_ma, Some([1, 250, 5]));
+        assert_eq!(c.watchlist[0].custom_ma, Some(vec![1, 250, 5, 60]));
+        assert_eq!(
+            c.watchlist[0].custom_ma_colors,
+            Some(vec!["#112233".to_string(), "#c084fc".to_string()])
+        );
+        assert_eq!(c.watchlist[0].custom_expma, Some(vec![1, 250, 20]));
+        assert_eq!(
+            c.watchlist[0].custom_expma_colors,
+            Some(vec!["#aabbcc".to_string(), "#a855f7".to_string()])
+        );
+
+        // Empty MA & EXPMA arrays fall back safely to defaults
+        c.indicator_config.ma.clear();
+        c.indicator_config.expma.clear();
+        c.sanitize();
+        assert_eq!(c.indicator_config.ma, vec![5, 10, 20]);
+        assert_eq!(c.indicator_config.expma, vec![12, 50]);
+    }
+
+    #[test]
+    fn indicator_config_legacy_3_ma_json_deserializes_losslessly() {
+        let legacy_json = r#"{
+            "watchlist": [{
+                "code": "sh600000",
+                "indicatorMode": "custom",
+                "customMa": [3, 5, 10],
+                "customExpma": [5, 20]
+            }],
+            "indicatorConfig": {
+                "preset": "custom",
+                "ma": [5, 10, 20],
+                "expma": [12, 50],
+                "macd": [12, 26, 9]
+            }
+        }"#;
+        let mut cfg: Config = serde_json::from_str(legacy_json).expect("legacy config parses");
+        cfg.sanitize();
+        assert_eq!(cfg.indicator_config.ma, vec![5, 10, 20]);
+        assert!(cfg.indicator_config.ma_colors.is_empty());
+        assert_eq!(cfg.indicator_config.expma, vec![12, 50]);
+        assert!(cfg.indicator_config.expma_colors.is_empty());
+        assert_eq!(cfg.watchlist[0].custom_ma, Some(vec![3, 5, 10]));
+        assert_eq!(cfg.watchlist[0].custom_ma_colors, None);
+        assert_eq!(cfg.watchlist[0].custom_expma, Some(vec![5, 20]));
+        assert_eq!(cfg.watchlist[0].custom_expma_colors, None);
     }
 
     #[test]

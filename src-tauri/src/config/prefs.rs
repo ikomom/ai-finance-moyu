@@ -50,8 +50,22 @@ pub(super) fn default_main_overlay() -> String {
     "ma".to_string()
 }
 
-pub(super) fn default_expma() -> [u32; 2] {
-    [12, 50]
+pub(super) fn default_expma() -> Vec<u32> {
+    vec![12, 50]
+}
+
+pub const MAX_MA_COUNT: usize = 8;
+
+pub const DEFAULT_MA_COLORS: [&str; MAX_MA_COUNT] = [
+    "#f59e0b", "#c084fc", "#38bdf8", "#fb7185", "#34d399", "#94a3b8", "#fb923c", "#facc15",
+];
+
+pub const DEFAULT_EXPMA_COLORS: [&str; MAX_MA_COUNT] = [
+    "#f59e0b", "#a855f7", "#38bdf8", "#fb7185", "#34d399", "#94a3b8", "#fb923c", "#facc15",
+];
+
+pub(super) fn default_ma() -> Vec<u32> {
+    vec![5, 10, 20]
 }
 
 pub(super) fn default_kdj_periods() -> Vec<String> {
@@ -112,32 +126,41 @@ impl Default for AnomalyAlertConfig {
     }
 }
 
-/// Indicator strategy configuration (MA periods, EXPMA periods & MACD parameters).
+/// Indicator strategy configuration (MA periods/colors, EXPMA periods & MACD parameters).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IndicatorConfig {
     /// Strategy preset: "ultra_short" | "classic" | "swing" | "custom"
     pub preset: String,
-    /// Moving average periods, e.g. [5, 10, 20] or [3, 5, 10]
-    pub ma: [u32; 3],
+    /// Moving average periods (1..=8 lines), e.g. [5, 10, 20] or [5, 10, 20, 60, 120]
+    #[serde(default = "default_ma")]
+    pub ma: Vec<u32>,
+    /// Optional per-MA hex colors aligned 1:1 with `ma` (e.g. ["#f59e0b", "#c084fc", ...])
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub ma_colors: Vec<String>,
     /// MACD parameters: [fast, slow, signal], e.g. [12, 26, 9] or [6, 13, 5]
     pub macd: [u32; 3],
     /// Default K-line main overlay mode: "ma" | "expma"
     #[serde(default = "default_main_overlay")]
     pub main_overlay: String,
-    /// EXPMA periods: [fast, slow], e.g. [12, 50] or [5, 20]
+    /// EXPMA periods (1..=8 lines), e.g. [12, 50] or [5, 10, 20, 60]
     #[serde(default = "default_expma")]
-    pub expma: [u32; 2],
+    pub expma: Vec<u32>,
+    /// Optional per-EXPMA hex colors aligned 1:1 with `expma`
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub expma_colors: Vec<String>,
 }
 
 impl Default for IndicatorConfig {
     fn default() -> Self {
         Self {
             preset: "classic".into(),
-            ma: [5, 10, 20],
+            ma: default_ma(),
+            ma_colors: Vec::new(),
             macd: [12, 26, 9],
             main_overlay: default_main_overlay(),
             expma: default_expma(),
+            expma_colors: Vec::new(),
         }
     }
 }

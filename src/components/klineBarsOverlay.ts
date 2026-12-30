@@ -1,7 +1,8 @@
 //! Candles, moving averages, timeline, legend and crosshair stages.
 
-import { COLOR_MA10, COLOR_MA20, COLOR_MA5, diagnoseMacd, FONT } from '../chart'
+import { COLOR_MA10, COLOR_MA5, diagnoseMacd, FONT } from '../chart'
 import { DOWN, fmtPrice, fmtVol, UP } from '../types'
+import { resolveExpmaColors, resolveMaColors } from '../utils/indicators'
 import { detectDailyLimitBar } from './klineLimit'
 import { isBarUp, type KlinePaint } from './klinePaintTypes'
 import { paintKlineTradeMarkers } from './klineTradeMarkers'
@@ -61,14 +62,14 @@ export function paintBarsAndOverlay(c: KlinePaint): void {
       }
     }
 
-    // 5. Moving Average Curves (MA vs EXPMA)
-    const drawCurve = (key: 'ma5' | 'ma10' | 'ma20' | 'exp1' | 'exp2', strokeColor: string, lineWidth = 1.2) => {
+    // 5. Moving Average Curves (dynamic 1..8 MA / EXPMA lines with custom colors)
+    const drawSeries = (getter: (bar: (typeof slice)[number]) => number | null | undefined, strokeColor: string, lineWidth = 1.2) => {
       ctx.strokeStyle = strokeColor
       ctx.lineWidth = lineWidth
       ctx.beginPath()
       let started = false
       for (let i = 0; i < slice.length; i++) {
-        const val = slice[i][key]
+        const val = getter(slice[i])
         if (val != null && Number.isFinite(val)) {
           const x = xOfIdx(i)
           const y = yOfPrice(val)
@@ -78,14 +79,24 @@ export function paintBarsAndOverlay(c: KlinePaint): void {
       if (started) ctx.stroke()
     }
 
+    const maPeriods = props.maPeriods?.length ? props.maPeriods : [5, 10, 20]
+    const maColors = resolveMaColors(maPeriods.length, props.maColors)
+    const expmaPeriods = props.expmaPeriods?.length ? props.expmaPeriods : [12, 50]
+    const expmaColors = resolveExpmaColors(expmaPeriods.length, props.expmaColors)
+    const maValAt = (bar: (typeof slice)[number], idx: number) =>
+      bar.maValues ? bar.maValues[idx] : (idx === 0 ? bar.ma5 : idx === 1 ? bar.ma10 : idx === 2 ? bar.ma20 : null)
+    const expValAt = (bar: (typeof slice)[number], idx: number) =>
+      bar.expmaValues ? bar.expmaValues[idx] : (idx === 0 ? bar.exp1 : idx === 1 ? bar.exp2 : null)
+
     const isExpma = props.overlayMode === 'expma'
     if (isExpma) {
-      drawCurve('exp1', chartTheme.expFast, 1.4)
-      drawCurve('exp2', chartTheme.expSlow, 1.4)
+      for (let m = 0; m < expmaPeriods.length; m++) {
+        drawSeries((b) => expValAt(b, m), expmaColors[m], 1.4)
+      }
     } else {
-      drawCurve('ma5', COLOR_MA5)
-      drawCurve('ma10', COLOR_MA10)
-      drawCurve('ma20', COLOR_MA20)
+      for (let m = 0; m < maPeriods.length; m++) {
+        drawSeries((b) => maValAt(b, m), maColors[m])
+      }
     }
 
     // Trade markers (B / S / T)
@@ -141,36 +152,31 @@ export function paintBarsAndOverlay(c: KlinePaint): void {
     ctx.fillText(badgeTxt, lx + 3, ly)
     lx += badgeW + 6
 
-    const [p1, p2, p3] = props.maPeriods ?? [5, 10, 20]
-    const [ep1, ep2] = props.expmaPeriods ?? [12, 50]
+    const p1 = maPeriods[0] ?? 5
+    const p2 = maPeriods[1] ?? 10
+    const legendMaxX = plotL + plotW + 24
 
     if (isExpma) {
-      if (activeBar.exp1 != null) {
-        ctx.fillStyle = chartTheme.expFast
-        const txt = `EXP${ep1}:${activeBar.exp1.toFixed(2)}`
+      for (let m = 0; m < expmaPeriods.length; m++) {
+        const val = expValAt(activeBar, m)
+        if (val == null) continue
+        const txt = `EXP${expmaPeriods[m]}:${val.toFixed(2)}`
+        const tw = ctx.measureText(txt).width
+        if (lx + tw > legendMaxX) break
+        ctx.fillStyle = expmaColors[m]
         ctx.fillText(txt, lx, ly)
-        lx += ctx.measureText(txt).width + 8
-      }
-      if (activeBar.exp2 != null) {
-        ctx.fillStyle = chartTheme.expSlow
-        ctx.fillText(`EXP${ep2}:${activeBar.exp2.toFixed(2)}`, lx, ly)
+        lx += tw + 6
       }
     } else {
-      if (activeBar.ma5 != null) {
-        ctx.fillStyle = COLOR_MA5
-        const txt = `MA${p1}:${activeBar.ma5.toFixed(2)}`
+      for (let m = 0; m < maPeriods.length; m++) {
+        const val = maValAt(activeBar, m)
+        if (val == null) continue
+        const txt = `MA${maPeriods[m]}:${val.toFixed(2)}`
+        const tw = ctx.measureText(txt).width
+        if (lx + tw > legendMaxX) break
+        ctx.fillStyle = maColors[m]
         ctx.fillText(txt, lx, ly)
-        lx += ctx.measureText(txt).width + 8
-      }
-      if (activeBar.ma10 != null) {
-        ctx.fillStyle = COLOR_MA10
-        const txt = `MA${p2}:${activeBar.ma10.toFixed(2)}`
-        ctx.fillText(txt, lx, ly)
-        lx += ctx.measureText(txt).width + 8
-      }
-      if (activeBar.ma20 != null) {
-        ctx.fillStyle = COLOR_MA20
-        ctx.fillText(`MA${p3}:${activeBar.ma20.toFixed(2)}`, lx, ly)
+        lx += tw + 6
       }
     }
 

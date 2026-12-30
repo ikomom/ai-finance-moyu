@@ -113,8 +113,12 @@ export interface KLineBar {
   ma5?: number | null
   ma10?: number | null
   ma20?: number | null
+  /** Dynamic moving averages aligned 1:1 with resolved `maPeriods` (supports 1..8 lines). */
+  maValues?: Array<number | null>
   exp1?: number | null
   exp2?: number | null
+  /** Dynamic EXPMA values aligned 1:1 with resolved `expmaPeriods` (supports 1..8 lines). */
+  expmaValues?: Array<number | null>
   dif?: number | null
   dea?: number | null
   macd?: number | null
@@ -165,6 +169,8 @@ export interface Snapshot {
   trades?: TradeRecord[]
   positions?: PortfolioPosition[]
   swingSignals?: Record<string, SwingSignal>
+  /** Live quotes for temporary Mini preview tabs (not persisted in watchlist). */
+  previewQuotes?: Quote[]
 }
 /** A structured row from the backend ring buffer (`logger::LogEntry`). */
 export interface LogEntry {

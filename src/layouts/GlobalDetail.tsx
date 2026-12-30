@@ -13,7 +13,7 @@ import { KlineCanvas } from '../components/KlineCanvas'
 import { StatusLine } from '../components/StatusLine'
 import { StockHeader } from '../components/StockHeader'
 import { getGlobalMarketStatus } from '../utils/globalMarket'
-import type { KLineBar, KLineData, KlinePeriod, MarketIndex, Quote, Snapshot, Trend, TrendPoint } from '../types'
+import { resolveIndicatorParams, type KLineBar, type KLineData, type KlinePeriod, type MarketIndex, type Quote, type Snapshot, type Trend, type TrendPoint } from '../types'
 
 export interface GlobalHover {
   point: Accessor<TrendPoint | null>
@@ -175,14 +175,23 @@ export function GlobalDetail(props: GlobalDetailProps) {
                     </div>
                   }
                 >
-                  <KlineCanvas
-                    kline={kline()}
-                    quote={props.quote()}
-                    subchartMode={subchartMode()}
-                    overlayMode={props.overlayMode?.()}
-                    onToggleOverlayMode={props.onToggleOverlayMode}
-                    onHoverBar={(bar, extra) => props.onHoverBar(bar, extra)}
-                  />
+                  {(() => {
+                    const ind = resolveIndicatorParams(undefined, props.snapshot().config.indicatorConfig)
+                    return (
+                      <KlineCanvas
+                        kline={kline()}
+                        quote={props.quote()}
+                        subchartMode={subchartMode()}
+                        overlayMode={props.overlayMode?.()}
+                        maPeriods={ind.ma}
+                        maColors={ind.maColors}
+                        expmaPeriods={ind.expma}
+                        expmaColors={ind.expmaColors}
+                        onToggleOverlayMode={props.onToggleOverlayMode}
+                        onHoverBar={(bar, extra) => props.onHoverBar(bar, extra)}
+                      />
+                    )
+                  })()}
                 </Show>
               </Show>
 

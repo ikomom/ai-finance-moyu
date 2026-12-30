@@ -12,7 +12,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { getVersion } from '@tauri-apps/api/app'
 
-import { logToBackend } from '../../tauri'
+import { inTauri, logToBackend } from '../../tauri'
 
 import { checkAppUpdate, clearSkippedVersion, type CheckResult } from '../../services/updater'
 import type { Config, DataSource, Snapshot } from '../../types'
@@ -92,9 +92,16 @@ export function SettingsProvider(props: { children: JSX.Element }) {
 
   onMount(async () => {
     const mountStarted = performance.now()
+    const live = inTauri()
     try {
-      const snapshot = await invoke<Snapshot>('get_snapshot')
-      setSources(await invoke<Array<[DataSource, string]>>('data_sources'))
+      const snapshot = live
+        ? await invoke<Snapshot>('get_snapshot')
+        : (await import('../../demo')).demoSnapshot()
+      setSources(
+        live
+          ? await invoke<Array<[DataSource, string]>>('data_sources')
+          : [['tencent', '腾讯财经'], ['sina', '新浪财经']],
+      )
       setForm({
         ...snapshot.config,
         theme: snapshot.config.theme ?? 'dark',
@@ -124,11 +131,11 @@ export function SettingsProvider(props: { children: JSX.Element }) {
       setReady(true)
       setHasIwenCaiKey(Boolean(snapshot.hasIwenCaiKey))
       setPositions(snapshot.positions ?? [])
-      // One line per open: how long the window took to become usable.
       logToBackend(`设置页就绪 ${Math.round(performance.now() - mountStarted)}ms`)
     } catch (e) {
       setMsg({ text: `读取配置失败：${e}`, kind: 'bad' })
     }
+    if (!live) return
 
     getVersion().then((v) => setCurrentAppVersion(v)).catch(() => {})
 
@@ -201,23 +208,18 @@ export function SettingsProvider(props: { children: JSX.Element }) {
   }
 
   const {
-    updateItem,
-    addItem,
-    addItemWith,
-    removeItem,
-    moveItem,
-    sortItems,
-    addLine,
-    updateLine,
-    removeLine,
-    createGroup,
-    renameGroup,
-    deleteGroup,
+    updateItem, addItem, addItemWith, removeItem, moveItem, sortItems,
+    addLine, updateLine, removeLine, createGroup, renameGroup, deleteGroup,
   } = createWatchlistActions(setForm, say)
 
   const save = async () => {
     if (form.watchlist.length === 0) {
       say('至少保留一只自选股', 'bad')
+      return
+    }
+    if (!inTauri()) {
+      say('预览模式已应用', 'ok')
+      window.setTimeout(() => say(''), 2000)
       return
     }
     say('保存中…')
@@ -233,21 +235,11 @@ export function SettingsProvider(props: { children: JSX.Element }) {
 
   const sizesText = () => {
     const s = form.layoutSizes ?? {}
+    const labels: Record<string, string> = {
+      bar: '数字条', mini: '迷你图', list: '列表', market: '大盘全景', global: '全球股指',
+    }
     return (['bar', 'mini', 'list', 'market', 'global'] as const)
-      .map((k) => {
-        const v = s[k]
-        const name =
-          k === 'bar'
-            ? '数字条'
-            : k === 'mini'
-              ? '迷你图'
-              : k === 'list'
-                ? '列表'
-                : k === 'market'
-                  ? '大盘全景'
-                  : '全球股指'
-        return `${name} ${v ? `${Math.round(v[0])}×${Math.round(v[1])}` : '默认'}`
-      })
+      .map((k) => `${labels[k]} ${s[k] ? `${Math.round(s[k]![0])}×${Math.round(s[k]![1])}` : '默认'}`)
       .join(' · ')
   }
 

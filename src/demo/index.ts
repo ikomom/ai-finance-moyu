@@ -37,6 +37,11 @@ export function demoSnapshot(): Snapshot {
   const params = new URLSearchParams(location.search)
   const layoutParam = params.get('layout')
   const themeParam = params.get('theme')
+  const overlayParam = params.get('overlay') === 'expma' ? 'expma' as const : 'ma' as const
+  const maParam = params.get('ma')?.split(',').map(Number).filter((n) => n > 0)
+  const maColorsParam = params.get('maColors')?.split(',').map((c) => (c.startsWith('#') ? c : `#${c}`))
+  const expmaParam = params.get('expma')?.split(',').map(Number).filter((n) => n > 0)
+  const expmaColorsParam = params.get('expmaColors')?.split(',').map((c) => (c.startsWith('#') ? c : `#${c}`))
 
   return {
     config: {
@@ -48,6 +53,19 @@ export function demoSnapshot(): Snapshot {
       })),
       layout: layoutParam === 'bar' || layoutParam === 'list' || layoutParam === 'market' ? layoutParam : 'mini',
       theme: themeParam === 'light' ? 'light' : 'dark',
+      ...(maParam?.length || expmaParam?.length || overlayParam === 'expma'
+        ? {
+            indicatorConfig: {
+              preset: 'custom' as const,
+              mainOverlay: overlayParam,
+              ma: maParam?.length ? maParam : [5, 10, 20],
+              maColors: maColorsParam,
+              expma: expmaParam?.length ? expmaParam : [12, 50],
+              expmaColors: expmaColorsParam,
+              macd: [12, 26, 9] as [number, number, number],
+            },
+          }
+        : {}),
       opacity: 1,
       dataSource: 'tencent',
       hotkeys: {
