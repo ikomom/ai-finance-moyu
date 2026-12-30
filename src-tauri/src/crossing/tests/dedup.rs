@@ -145,6 +145,7 @@ fn event_badge_and_price_extraction() {
         pct_delta: 2.34,
         is_surge: true,
         price: 5.12,
+        change_pct: 3.10,
     };
     assert_eq!(surge.badge(), "🚀急速拉升(+2.34%)");
     assert_eq!(surge.price(), Some(5.12));
@@ -154,6 +155,7 @@ fn event_badge_and_price_extraction() {
         pct_delta: 1.85,
         is_surge: false,
         price: 4.88,
+        change_pct: -2.40,
     };
     assert_eq!(drop.badge(), "⚡急速跳水(-1.85%)");
     assert_eq!(drop.price(), Some(4.88));

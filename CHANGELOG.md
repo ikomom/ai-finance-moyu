@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### 🔔 桌面异动通知文案统一
+- **补齐现价与当日涨跌幅展示**：急速拉升、急速跳水、涨跌幅突破/跌破、价位线上穿/下穿、盘口扫盘/砸盘及炸板/翘板等异动通知统一呈现 `现价 xx.xx (+x.xx%)` 格式，盘中一眼即可同时掌握最新价格与当日总涨跌幅。
+
+### 🐛 界面布局修复
+- **修复迷你图拉高时五档盘口卖一与买一之间出现大块空白的问题**：五档盘口各档位改为弹性均分自适应行高，窗口拉高或压矮时卖五到买五始终匀称排布。
+
 ## [0.5.1] - 2026-12-28
 
 ### 📈 新增 EXPMA 指数平滑均线与波段趋势过滤

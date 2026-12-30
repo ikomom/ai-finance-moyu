@@ -123,6 +123,7 @@ impl SecurityIntradayState {
                                 pct_delta: (surge_pct * 100.0).round() / 100.0,
                                 is_surge: true,
                                 price: quote.price,
+                                change_pct: quote.change_pct,
                             });
                         }
                     }
@@ -145,6 +146,7 @@ impl SecurityIntradayState {
                                 pct_delta: (drop_pct * 100.0).round() / 100.0,
                                 is_surge: false,
                                 price: quote.price,
+                                change_pct: quote.change_pct,
                             });
                         }
                     }

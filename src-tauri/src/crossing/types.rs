@@ -154,13 +154,28 @@ pub enum CrossingEvent {
         is_pullback: bool,
         #[serde(default)]
         tier: u8,
+        #[serde(default)]
+        price: f64,
     },
     /// Price crossed a user price line in the line's firing direction.
     #[serde(rename_all = "camelCase")]
-    PriceLine { code: String, line: PriceLine, price: f64 },
+    PriceLine {
+        code: String,
+        line: PriceLine,
+        price: f64,
+        #[serde(default)]
+        change_pct: f64,
+    },
     /// 急速拉升或急速跳水
     #[serde(rename_all = "camelCase")]
-    RapidChange { code: String, pct_delta: f64, is_surge: bool, price: f64 },
+    RapidChange {
+        code: String,
+        pct_delta: f64,
+        is_surge: bool,
+        price: f64,
+        #[serde(default)]
+        change_pct: f64,
+    },
     /// 突破日内新高或跌破日内新低
     #[serde(rename_all = "camelCase")]
     IntradayExtreme { code: String, is_new_high: bool, price: f64, change_pct: f64 },
@@ -227,7 +242,7 @@ impl CrossingEvent {
             CrossingEvent::PriceLine { price, .. } => Some(*price),
             CrossingEvent::IndexMilestone { price, .. } => Some(*price),
             CrossingEvent::IntradayMacdCross { price, .. } => Some(*price),
-            CrossingEvent::AlertPct { .. } => None,
+            CrossingEvent::AlertPct { price, .. } => (*price > 0.0).then_some(*price),
         }
     }
 }

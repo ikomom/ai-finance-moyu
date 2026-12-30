@@ -132,6 +132,7 @@ impl CrossingTracker {
                                 threshold,
                                 is_pullback,
                                 tier,
+                                price,
                             });
                         }
                     }
@@ -180,6 +181,7 @@ impl CrossingTracker {
                             code: spec.code.clone(),
                             line: line.clone(),
                             price,
+                            change_pct: pct,
                         });
                     }
                 }

@@ -86,46 +86,57 @@ impl CrossingEvent {
     /// Human-readable line for a system notification.
     pub fn message(&self, name: &str) -> String {
         match self {
-            CrossingEvent::AlertPct { pct, threshold, side, is_pullback, tier, .. } => {
+            CrossingEvent::AlertPct { pct, threshold, side, is_pullback, tier, price, .. } => {
+                let tail = if *price > 0.0 {
+                    format!("现价 {price:.2} ({pct:+.2}%)")
+                } else {
+                    format!("现涨跌 {pct:+.2}%")
+                };
                 match side {
                     Band::Above => {
                         if *is_pullback {
-                            format!("{name} ⚠️ 从高位回落至 +{threshold:.1}%（现涨 {pct:+.2}%）")
+                            format!("{name} ⚠️ 从高位回落至 +{threshold:.1}%，{tail}")
                         } else if *tier >= 3 {
-                            format!("{name} 🔥 爆量大涨突破 +{threshold:.1}%！现涨 {pct:+.2}%")
+                            format!("{name} 🔥 爆量大涨突破 +{threshold:.1}%！{tail}")
                         } else if *tier == 2 {
-                            format!("{name} 🚀 强势冲破 +{threshold:.1}%！现涨 {pct:+.2}%")
+                            format!("{name} 🚀 强势冲破 +{threshold:.1}%！{tail}")
                         } else {
-                            format!("{name} 📈 向上突破 +{threshold:.1}%！现涨 {pct:+.2}%")
+                            format!("{name} 📈 向上突破 +{threshold:.1}%！{tail}")
                         }
                     }
                     Band::Below => {
                         if *is_pullback {
-                            format!("{name} 探底反弹回升至 -{threshold:.1}%（现跌 {pct:+.2}%）")
+                            format!("{name} 探底反弹回升至 -{threshold:.1}%，{tail}")
                         } else if *tier >= 3 {
-                            format!("{name} 💥 深度下挫跌破 -{threshold:.1}%！现跌 {pct:+.2}%")
+                            format!("{name} 💥 深度下挫跌破 -{threshold:.1}%！{tail}")
                         } else if *tier == 2 {
-                            format!("{name} ⚡ 加速下挫跌破 -{threshold:.1}%！现跌 {pct:+.2}%")
+                            format!("{name} ⚡ 加速下挫跌破 -{threshold:.1}%！{tail}")
                         } else {
-                            format!("{name} 📉 向下跌破 -{threshold:.1}%！现跌 {pct:+.2}%")
+                            format!("{name} 📉 向下跌破 -{threshold:.1}%！{tail}")
                         }
                     }
-                    Band::In => format!("{name} 涨跌幅 {pct:+.2}%，已回到 ±{threshold:.1}% 区间内"),
+                    Band::In => {
+                        if *price > 0.0 {
+                            format!("{name} 现价 {price:.2} ({pct:+.2}%)，已回到 ±{threshold:.1}% 区间内")
+                        } else {
+                            format!("{name} 涨跌幅 {pct:+.2}%，已回到 ±{threshold:.1}% 区间内")
+                        }
+                    }
                 }
             }
-            CrossingEvent::PriceLine { line, price, .. } => {
+            CrossingEvent::PriceLine { line, price, change_pct, .. } => {
                 let label = line.label.as_deref().unwrap_or("价位线");
                 let dir = match line.direction {
                     LineDirection::Above => "上穿",
                     LineDirection::Below => "下穿",
                 };
-                format!("{name} 现价 {price:.2}，{dir} {label} {:.2}", line.price)
+                format!("{name} {dir} {label} {:.2}，现价 {price:.2} ({change_pct:+.2}%)", line.price)
             }
-            CrossingEvent::RapidChange { pct_delta, is_surge, price, .. } => {
+            CrossingEvent::RapidChange { pct_delta, is_surge, price, change_pct, .. } => {
                 if *is_surge {
-                    format!("{name} 🚀 急速拉升！短线拉升 +{pct_delta:.2}%，现价 {price:.2}")
+                    format!("{name} 🚀 急速拉升！短线拉升 +{pct_delta:.2}%，现价 {price:.2} ({change_pct:+.2}%)")
                 } else {
-                    format!("{name} ⚡ 急速跳水！短线快速下挫 -{pct_delta:.2}%，现价 {price:.2}")
+                    format!("{name} ⚡ 急速跳水！短线快速下挫 -{pct_delta:.2}%，现价 {price:.2} ({change_pct:+.2}%)")
                 }
             }
             CrossingEvent::IntradayExtreme { is_new_high, price, change_pct, .. } => {
@@ -145,11 +156,11 @@ impl CrossingEvent {
             } => {
                 if *is_surge {
                     format!(
-                        "{name} 💥 盘口主买扫盘！放量推升 +{delta_pct:.2}% (日内 {change_pct:+.2}%)，成交激增 {multiple:.1}x，现价 {price:.2}"
+                        "{name} 💥 盘口主买扫盘！放量推升 +{delta_pct:.2}%，成交激增 {multiple:.1}x，现价 {price:.2} ({change_pct:+.2}%)"
                     )
                 } else {
                     format!(
-                        "{name} 💥 盘口主卖砸盘！放量打压 -{delta_pct:.2}% (日内 {change_pct:+.2}%)，成交激增 {multiple:.1}x，现价 {price:.2}"
+                        "{name} 💥 盘口主卖砸盘！放量打压 -{delta_pct:.2}%，成交激增 {multiple:.1}x，现价 {price:.2} ({change_pct:+.2}%)"
                     )
                 }
             }
@@ -162,12 +173,12 @@ impl CrossingEvent {
                     LimitBoardKind::SealLoosening { peak_hands, current_hands, drop_pct } => {
                         format!("{name} ⚡ 涨停封单骤降！从 {peak_hands:.0} 手降至 {current_hands:.0} 手 (-{drop_pct:.0}%)，谨防开板！")
                     }
-                    LimitBoardKind::BrokenLimitUp => format!("{name} ⚠️ 涨停炸板！开板回落至 {change_pct:+.2}%，现价 {price:.2}"),
+                    LimitBoardKind::BrokenLimitUp => format!("{name} ⚠️ 涨停炸板！现价 {price:.2} ({change_pct:+.2}%)"),
                     LimitBoardKind::NearLimitDown => format!("{name} 🟢 逼近跌停！现价 {price:.2} ({change_pct:+.2}%)"),
                     LimitBoardKind::SealedLimitDown { seal_hands } => {
                         format!("{name} 🔒 封死跌停！封单 {seal_hands:.0} 手，现价 {price:.2} ({change_pct:+.2}%)")
                     }
-                    LimitBoardKind::BrokenLimitDown => format!("{name} 🚀 跌停翘板！开板回升至 {change_pct:+.2}%，现价 {price:.2}"),
+                    LimitBoardKind::BrokenLimitDown => format!("{name} 🚀 跌停翘板！现价 {price:.2} ({change_pct:+.2}%)"),
                 }
             }
             CrossingEvent::IndexMilestone { milestone, tone, price, change_pct, .. } => match tone {
