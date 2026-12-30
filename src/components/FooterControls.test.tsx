@@ -145,6 +145,37 @@ describe('FooterControls', () => {
     expect(onToggleView).toHaveBeenCalledWith('five_day')
   })
 
+  it('displays dynamic 2-to-5 day label and supports selecting day count from popover', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const onSelectTrendDays = vi.fn()
+
+    render(
+      () => (
+        <FooterControls
+          viewMode="five_day"
+          trendDays={3}
+          onToggleView={() => {}}
+          onSelectTrendDays={onSelectTrendDays}
+          klinePeriod="day"
+        />
+      ),
+      container
+    )
+
+    const trendBtn = container.querySelector('.mode-pill.trend-main-pill') as HTMLButtonElement
+    expect(trendBtn?.textContent?.trim()).toBe('3日')
+
+    const arrowBtn = container.querySelector('.mode-pill.trend-arrow-pill') as HTMLButtonElement
+    arrowBtn.click()
+    const items = Array.from(container.querySelectorAll('.trend-period-popover .period-item'))
+    expect(items.map((el) => el.textContent?.trim())).toEqual(['当日', '2日', '3日', '4日', '5日'])
+
+    ;(items[3] as HTMLButtonElement).click()
+    expect(onSelectTrendDays).toHaveBeenCalledWith(4)
+    container.remove()
+  })
+
   it('highlights both VOL and MACD pills simultaneously in multi-select both mode and clears both in none mode', () => {
     const container = document.createElement('div')
     document.body.appendChild(container)

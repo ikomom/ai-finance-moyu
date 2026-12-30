@@ -12,6 +12,7 @@ export interface PillTabsProps {
   selectedIndex: number
   onSelect: (index: number) => void
   onItemContextMenu?: (item: PillTabItem, index: number, event: MouseEvent) => void
+  onWheel?: (event: WheelEvent) => void
   prefix?: JSX.Element
   class?: string
 }
@@ -54,7 +55,11 @@ export function PillTabs(props: PillTabsProps) {
   })
 
   return (
-    <div class={`mini-tabs-bar ${props.class ?? ''}`} data-tauri-drag-region>
+    <div
+      class={`mini-tabs-bar ${props.class ?? ''}`}
+      data-tauri-drag-region
+      onWheel={(e) => props.onWheel?.(e)}
+    >
       <Show when={props.prefix}>
         <div class="mini-tabs-prefix" data-tauri-drag-region="none">{props.prefix}</div>
       </Show>

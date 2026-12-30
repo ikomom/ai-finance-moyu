@@ -75,10 +75,12 @@ export interface MiniBodyProps {
   overlayMode?: Accessor<'ma' | 'expma'>; onToggleOverlayMode?: () => void
   onToggleSubchart: (indicator: SubchartIndicator) => void; onSelectMode: (mode: MiniMode) => void
   klinePeriod?: Accessor<KlinePeriod>; onSelectPeriod?: (period: KlinePeriod) => void
-  multiDayTrend?: Accessor<MultiDayTrend | null | undefined>; historyDrillDay?: Accessor<DayTrend | null>
+  trendDays?: Accessor<number>; onSelectTrendDays?: (days: 1 | 2 | 3 | 4 | 5) => void
+  multiDayTrend?: Accessor<MultiDayTrend | null | undefined>; multiTrendLoading?: Accessor<boolean>
+  historyDrillDay?: Accessor<DayTrend | null>
   drillOrigin?: Accessor<'five_day' | 'kline'>; hasPrevHistoryDay?: Accessor<boolean>; hasNextHistoryDay?: Accessor<boolean>
   drillableDates?: Accessor<string[]>
-  onPrevHistoryDay?: () => void; onNextHistoryDay?: () => void
+  onPrevHistoryDay?: () => void; onNextHistoryDay?: () => void; onChartWheel?: (e: WheelEvent) => void
   onSelectDay?: (day: DayTrend, origin?: 'five_day' | 'kline') => void; onExitHistoryDrill?: () => void
   hover: MiniHoverState
 }
@@ -152,8 +154,8 @@ export function MiniBody(props: MiniBodyProps) {
                   <button type="button" class="history-drill-arrow" onClick={() => props.onPrevHistoryDay?.()} disabled={!props.hasPrevHistoryDay?.()} title="前一交易日">◀</button>
                   <span class="history-drill-date">📅 {dateStr()}</span>
                   <button type="button" class="history-drill-arrow" onClick={() => props.onNextHistoryDay?.()} disabled={!props.hasNextHistoryDay?.()} title="后一交易日">▶</button>
-                  <button type="button" class="history-drill-return" onClick={() => props.onExitHistoryDrill?.()} title={`返回${props.drillOrigin?.() === 'kline' ? '日K' : '5日分时'}`}>
-                    ✕ 返回{props.drillOrigin?.() === 'kline' ? 'K线' : '5日'}
+                  <button type="button" class="history-drill-return" onClick={() => props.onExitHistoryDrill?.()} title={`返回${props.drillOrigin?.() === 'kline' ? '日K' : `${props.trendDays?.() ?? 5}日分时`}`}>
+                    ✕ 返回{props.drillOrigin?.() === 'kline' ? 'K线' : `${props.trendDays?.() ?? 5}日`}
                   </button>
                 </div>
               )
@@ -196,7 +198,7 @@ export function MiniBody(props: MiniBodyProps) {
 
       {/* Unified Chart Canvas & Order Book */}
       <div class="mini-chart-section" classList={{ 'with-order-book': showOrderBook() }}>
-        <div class="mini-chart-left">
+        <div class="mini-chart-left" onWheel={(e) => props.onChartWheel?.(e)}>
           <Show
             when={activeMode() === 'kline' && !props.historyDrillDay?.()}
             fallback={
@@ -226,7 +228,11 @@ export function MiniBody(props: MiniBodyProps) {
               >
                 <Show
                   when={props.multiDayTrend?.()}
-                  fallback={<div style={{ display: 'flex', 'align-items': 'center', 'justify-content': 'center', height: '100%', 'font-size': '11px', color: 'var(--text-muted)' }}>正在加载五日分时…</div>}
+                  fallback={
+                    <div style={{ display: 'flex', 'align-items': 'center', 'justify-content': 'center', height: '100%', 'font-size': '11px', color: 'var(--text-muted)' }}>
+                      {props.multiTrendLoading?.() === false ? '暂无多日分时数据（向上滚轮返回当日）' : `正在加载 ${props.trendDays?.() ?? 5} 日分时…`}
+                    </div>
+                  }
                 >
                   {(mt) => (
                     <FiveDayCanvas
@@ -294,6 +300,8 @@ export function MiniBody(props: MiniBodyProps) {
           onToggleSubchart={toggleSubchartMode}
           viewMode={activeMode()}
           onToggleView={(m) => setManualMode(m)}
+          trendDays={props.trendDays?.()}
+          onSelectTrendDays={props.onSelectTrendDays}
           showSubchart={true}
           klinePeriod={props.klinePeriod?.()}
           onSelectPeriod={props.onSelectPeriod}
