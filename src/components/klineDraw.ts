@@ -10,18 +10,21 @@ import {
   getChartTheme,
   setupCanvasDpi,
 } from '../chart'
+import type { SubchartMode } from '../hooks/useSubchartMode'
 import { paintBarsAndOverlay } from './klineBarsOverlay'
 import { paintSubchart } from './klineSubchart'
-import type { KlinePaint } from './klinePaintTypes'
+import { computeKlineLayout, type KlinePaint } from './klinePaintTypes'
 import { fmtPrice, fmtVol, type KLineBar, type PriceLine, type Quote, type TradeRecord } from '../types'
 
 export interface KlineDrawProps {
   compact?: boolean
-  subchartMode?: 'vol' | 'macd'
+  subchartMode?: SubchartMode
   overlayMode?: 'ma' | 'expma'
   macdParams?: [number, number, number]
-  maPeriods?: [number, number, number]
-  expmaPeriods?: [number, number]
+  maPeriods?: number[]
+  maColors?: string[]
+  expmaPeriods?: number[]
+  expmaColors?: string[]
   costPrice?: number | null
   priceLines?: PriceLine[]
   trades?: TradeRecord[]
@@ -83,12 +86,8 @@ export function drawKline(ctxIn: KlineDrawContext): void {
     const plotW = Math.max(10, w - padL - padR)
 
     const contentH = Math.max(20, h - legendH - bottomAxisH)
-    const priceH = Math.max(30, Math.round(contentH * 0.74))
-    const volH = Math.max(12, contentH - priceH - 2)
-
-    const priceT = legendH
-    const volT = priceT + priceH + 2
-    const subPlotH = Math.max(8, volH - 2)
+    const { priceT, priceH, volT, volH, subPlotH, macdT, macdH, macdPlotH, bottomY, hasVol, hasMacd } =
+      computeKlineLayout(contentH, legendH, props.subchartMode)
 
     // Window slice
     const total = allBars.length
@@ -113,7 +112,9 @@ export function drawKline(ctxIn: KlineDrawContext): void {
     for (const b of slice) {
       if (b.low < minP) minP = b.low
       if (b.high > maxP) maxP = b.high
-      const overlays = isExpma ? [b.exp1, b.exp2] : [b.ma5, b.ma10, b.ma20]
+      const overlays = isExpma
+        ? (b.expmaValues ?? [b.exp1, b.exp2])
+        : (b.maValues ?? [b.ma5, b.ma10, b.ma20])
       for (const v of overlays) {
         if (v != null && v < minP) minP = v
         if (v != null && v > maxP) maxP = v
@@ -154,7 +155,7 @@ export function drawKline(ctxIn: KlineDrawContext): void {
     if (isDay && props.drillableDates && props.drillableDates.length > 0) {
       const drillSet = new Set(props.drillableDates.map((d) => d.replace(/-/g, '').slice(0, 8)))
       const isLight = typeof document !== 'undefined' && document.documentElement.getAttribute('data-theme') === 'light'
-      const by = priceT, bh = volT + volH - priceT
+      const by = priceT, bh = bottomY - priceT
 
       let segStart = -1
       for (let i = 0; i <= slice.length; i++) {
@@ -198,9 +199,15 @@ export function drawKline(ctxIn: KlineDrawContext): void {
       ctx.moveTo(plotL, y)
       ctx.lineTo(plotL + plotW, y)
     }
-    // Volume top divider
-    ctx.moveTo(plotL, Math.round(volT) - 0.5)
-    ctx.lineTo(plotL + plotW, Math.round(volT) - 0.5)
+    // Subchart top dividers
+    if (hasVol && volH > 0) {
+      ctx.moveTo(plotL, Math.round(volT) - 0.5)
+      ctx.lineTo(plotL + plotW, Math.round(volT) - 0.5)
+    }
+    if (hasMacd && macdH > 0) {
+      ctx.moveTo(plotL, Math.round(macdT) - 0.5)
+      ctx.lineTo(plotL + plotW, Math.round(macdT) - 0.5)
+    }
     ctx.stroke()
 
     // Price labels on the right
@@ -212,8 +219,8 @@ export function drawKline(ctxIn: KlineDrawContext): void {
     ctx.fillText(fmtPrice((maxP + minP) / 2), plotL + plotW + 4, priceT + priceH / 2)
     ctx.fillText(fmtPrice(minP), plotL + plotW + 4, priceT + priceH - 4)
 
-    // Volume label on the right
-    if (maxV > 0) {
+    // Volume label on the right (only when VOL pane is visible)
+    if (hasVol && volH > 0 && maxV > 0) {
       ctx.fillText(fmtVol(maxV), plotL + plotW + 4, volT + 5)
     }
 
@@ -261,6 +268,7 @@ export function drawKline(ctxIn: KlineDrawContext): void {
     const paint: KlinePaint = {
       ctx,
       props,
+      quote: ctxIn.quote,
       slice,
       allBars,
       startIdx,
@@ -273,6 +281,10 @@ export function drawKline(ctxIn: KlineDrawContext): void {
       volT,
       volH,
       subPlotH,
+      macdT,
+      macdH,
+      macdPlotH,
+      bottomY,
       chartTheme,
       xOfIdx,
       yOfPrice,

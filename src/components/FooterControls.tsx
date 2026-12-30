@@ -1,5 +1,5 @@
 import { For, Show, createSignal, onCleanup, onMount } from 'solid-js'
-import type { SubchartMode } from '../hooks/useSubchartMode'
+import { hasSubchart, type SubchartIndicator, type SubchartMode } from '../hooks/useSubchartMode'
 import { useBackInterceptor } from '../services/backInterceptor'
 import type { KlinePeriod } from '../types'
 import './FooterControls.css'
@@ -15,11 +15,21 @@ export const KLINE_PERIODS: { id: KlinePeriod; label: string }[] = [
   { id: 'week', label: '周K' },
 ]
 
+export const TREND_DAY_OPTIONS: Array<{ days: 1 | 2 | 3 | 4 | 5; label: string }> = [
+  { days: 1, label: '当日' },
+  { days: 2, label: '2日' },
+  { days: 3, label: '3日' },
+  { days: 4, label: '4日' },
+  { days: 5, label: '5日' },
+]
+
 export interface FooterControlsProps {
   subchartMode?: SubchartMode
-  onToggleSubchart?: (mode: SubchartMode) => void
+  onToggleSubchart?: (indicator: SubchartIndicator) => void
   viewMode?: ViewMode
   onToggleView?: (mode: ViewMode) => void
+  trendDays?: number
+  onSelectTrendDays?: (days: 1 | 2 | 3 | 4 | 5) => void
   showSubchart?: boolean
   showAuction?: boolean
   klinePeriod?: KlinePeriod
@@ -58,6 +68,12 @@ export function FooterControls(props: FooterControlsProps) {
   const currentPeriod = () => props.klinePeriod ?? 'day'
   const currentPeriodLabel = () =>
     KLINE_PERIODS.find((p) => p.id === currentPeriod())?.label ?? '日K'
+  const multiDayCount = () => Math.max(2, Math.min(5, Math.round(props.trendDays ?? 5)))
+  const currentTrendLabel = () => {
+    if (props.viewMode === 'five_day') return `${multiDayCount()}日`
+    if (props.viewMode === 'kline' && getSavedTrendSubmode() === 'five_day') return `${multiDayCount()}日`
+    return '分时'
+  }
 
   onMount(() => {
     const handleOutsideClick = (e: MouseEvent) => {
@@ -85,24 +101,26 @@ export function FooterControls(props: FooterControlsProps) {
 
   return (
     <div class="mini-footer-actions">
-      {/* 副图切换胶囊: 量 / MACD */}
-      <Show when={showSubchart() && props.subchartMode && props.onToggleSubchart}>
-        <div class="mode-pill-group">
+      {/* 副图多选胶囊: 量 / MACD (支持单独、同时显示或全部隐藏) */}
+      <Show when={showSubchart() && props.subchartMode !== undefined && props.onToggleSubchart}>
+        <div class="mode-pill-group subchart-multi-group" role="group" aria-label="副图指标多选">
           <button
             type="button"
             class="mode-pill"
-            classList={{ active: props.subchartMode === 'vol' }}
+            classList={{ active: hasSubchart(props.subchartMode, 'vol') }}
+            aria-pressed={hasSubchart(props.subchartMode, 'vol')}
             onClick={() => props.onToggleSubchart!('vol')}
-            title="切换副图：成交量 (VOL)"
+            title="显示/隐藏成交量副图（可与 MACD 同时多选）"
           >
             量
           </button>
           <button
             type="button"
             class="mode-pill"
-            classList={{ active: props.subchartMode === 'macd' }}
+            classList={{ active: hasSubchart(props.subchartMode, 'macd') }}
+            aria-pressed={hasSubchart(props.subchartMode, 'macd')}
             onClick={() => props.onToggleSubchart!('macd')}
-            title="切换副图：MACD指标"
+            title="显示/隐藏 MACD 副图（可与成交量同时多选）"
           >
             MACD
           </button>
@@ -131,9 +149,11 @@ export function FooterControls(props: FooterControlsProps) {
                   props.onToggleView!(getSavedTrendSubmode())
                 }
               }}
-              title={props.viewMode === 'five_day' ? '当前：五日分时走势 (点击切换为当日分时)' : '当前：分时走势 (点击切换)'}
+              title={props.viewMode === 'five_day'
+                ? `当前：${multiDayCount()}日分时走势 (图表区滚轮可调 1~5 日，点击切回当日)`
+                : '当前：当日分时走势 (图表区向下滚轮可逐步叠加 2~5 日分时)'}
             >
-              {props.viewMode === 'five_day' || (props.viewMode === 'kline' && getSavedTrendSubmode() === 'five_day') ? '5日' : '分时'}
+              {currentTrendLabel()}
             </button>
             <button
               ref={trendArrowBtnRef}
@@ -145,7 +165,7 @@ export function FooterControls(props: FooterControlsProps) {
                 setKlinePopoverOpen(false)
                 setTrendPopoverOpen(!trendPopoverOpen())
               }}
-              title="切换当日分时 / 5日分时"
+              title="选择当日或 2~5 日分时"
             >
               ▾
             </button>
@@ -153,30 +173,60 @@ export function FooterControls(props: FooterControlsProps) {
             {/* 上浮分时菜单 */}
             <Show when={trendPopoverOpen()}>
               <div ref={trendPopoverRef} class="kline-period-popover trend-period-popover" onClick={(e) => e.stopPropagation()}>
-                <button
-                  type="button"
-                  class="period-item"
-                  classList={{ active: props.viewMode === 'trend' || props.viewMode === 'auction' }}
-                  onClick={() => {
-                    try { localStorage.setItem(STORAGE_KEY_TREND_SUBMODE, 'trend') } catch {}
-                    props.onToggleView?.('trend')
-                    setTrendPopoverOpen(false)
-                  }}
+                <Show
+                  when={props.onSelectTrendDays}
+                  fallback={
+                    <>
+                      <button
+                        type="button"
+                        class="period-item"
+                        classList={{ active: props.viewMode === 'trend' || props.viewMode === 'auction' }}
+                        onClick={() => {
+                          try { localStorage.setItem(STORAGE_KEY_TREND_SUBMODE, 'trend') } catch {}
+                          props.onToggleView?.('trend')
+                          setTrendPopoverOpen(false)
+                        }}
+                      >
+                        当日
+                      </button>
+                      <button
+                        type="button"
+                        class="period-item"
+                        classList={{ active: props.viewMode === 'five_day' }}
+                        onClick={() => {
+                          try { localStorage.setItem(STORAGE_KEY_TREND_SUBMODE, 'five_day') } catch {}
+                          props.onToggleView?.('five_day')
+                          setTrendPopoverOpen(false)
+                        }}
+                      >
+                        5日
+                      </button>
+                    </>
+                  }
                 >
-                  当日
-                </button>
-                <button
-                  type="button"
-                  class="period-item"
-                  classList={{ active: props.viewMode === 'five_day' }}
-                  onClick={() => {
-                    try { localStorage.setItem(STORAGE_KEY_TREND_SUBMODE, 'five_day') } catch {}
-                    props.onToggleView?.('five_day')
-                    setTrendPopoverOpen(false)
-                  }}
-                >
-                  5日
-                </button>
+                  {(selectDays) => (
+                    <For each={TREND_DAY_OPTIONS}>
+                      {(opt) => (
+                        <button
+                          type="button"
+                          class="period-item"
+                          classList={{
+                            active:
+                              opt.days === 1
+                                ? props.viewMode === 'trend' || props.viewMode === 'auction'
+                                : props.viewMode === 'five_day' && multiDayCount() === opt.days,
+                          }}
+                          onClick={() => {
+                            selectDays()(opt.days)
+                            setTrendPopoverOpen(false)
+                          }}
+                        >
+                          {opt.label}
+                        </button>
+                      )}
+                    </For>
+                  )}
+                </Show>
               </div>
             </Show>
           </div>

@@ -40,11 +40,10 @@
   - 详尽诊断抽屉与气泡：[KLineBadgePopover.tsx](file:///D:/Project/private/ai/ai-finance-moyu/src/components/KLineBadgePopover.tsx)。
 - **图表与视觉规范**：
   - **曲线线宽**：统一为 `1.2px`，保障小分辨率下线条纤细锐利且无锯齿。
-  - **标准色标绑定**：
-    - MA5：`#f59e0b`（琥珀金黄，`COLOR_MA5`）；
-    - MA10：`#c084fc`（薰衣草紫，`COLOR_MA10`）；
-    - MA20：`#38bdf8`（天蓝/青蓝，`COLOR_MA20`）。
-  - **图例展示 (Legend Overlay)**：位于画布左上方，格式为 `MA5:12.34  MA10:12.00  MA20:11.50`，文本颜色严格与对应均线颜色一致。十字光标移动时跟随展示悬浮柱线（Active Bar）对应的均线数值。
+  - **标准色标绑定（默认 8 色调色板 + 支持按条自定义）**：
+    - 默认第 1~8 条依次对应 `#f59e0b`（琥珀黄）、`#c084fc`（薰衣草紫）、`#38bdf8`（天蓝）、`#fb7185`（玫瑰粉）、`#34d399`（翡翠绿）、`#94a3b8`（石板灰）、`#fb923c`（亮橙）、`#facc15`（柠檬金）；
+    - 用户可在【设置 - 指标策略】或自选股「详情覆盖」中自由增删 MA 与 EXPMA 均线数量（各支持 `1~8` 条），并为每条均线绑定独立的 `#RRGGBB` 自定义颜色（配置字段 `indicatorConfig.ma` / `maColors`、`indicatorConfig.expma` / `expmaColors` 与单股 `WatchItem.customMa` / `customMaColors` / `customExpma` / `customExpmaColors`）。
+  - **图例展示 (Legend Overlay)**：位于画布左上方，格式为 `MA5:12.34  MA10:12.00  MA20:11.50 ...`（切换至 EXPMA 主图时对应展示 `EXP12:... EXP50:... ...`），文本颜色严格与对应均线自定义颜色一致；窄屏窗口下超出绘图区宽度的尾部图例自动截断防溢出，曲线本身全部完整绘制。十字光标移动时跟随展示悬浮柱线（Active Bar）对应的均线数值。
   - **自适应视口包容**：画布在计算价格极值区间时（`minP`, `maxP`），强制纳入视口内所有柱线的 `ma5`、`ma10`、`ma20` 有效数值（[klineDraw.ts#L112-L123](file:///D:/Project/private/ai/ai-finance-moyu/src/components/klineDraw.ts#L112-L123)），确保均线曲线绝不超出视口或产生切边破损。
 - **全主题自适应 (Theme Adaptability Invariant)**：
   - **暗色主题（深邃暗黑 / Cyberpunk / Ocean）**：背景呈深黑/深蓝，三色均线采用中高明度色彩，与红涨绿跌的蜡烛柱体构成清晰的前后景层次；
@@ -79,8 +78,8 @@
   \text{BIAS}_N = \frac{P - \text{MA}_N}{\text{MA}_N} \times 100\%
   \]
 - **参数配置规范**：
-  - 后端 Rust 采用工业标准固定三周期：\( N_1 = 5 \), \( N_2 = 10 \), \( N_3 = 20 \)；
-  - 前端支持灵活重配置：`periods: [number, number, number] = [5, 10, 20]`，允许按需自定义参数。
+  - 后端 Rust 形态诊断基准仍采用工业标准三周期 \( N_1 = 5 \), \( N_2 = 10 \), \( N_3 = 20 \) 保持信号稳定；
+  - 前后端配置持久化与画布渲染支持 **1~8 条任意数量 MA 与 EXPMA 均线**（`periods: number[]`, `colors?: string[]`），周期范围 `1~250`，每条均线独立颜色按 `#RRGGBB` 校验并向下兼容旧版固定 3 条 MA / 2 条 EXPMA 配置。
 
 ### 2.3 边界情况与冷启动处理
 - **冷启动与样本不足处理**：

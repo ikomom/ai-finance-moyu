@@ -1,22 +1,31 @@
 //! Candles, moving averages, timeline, legend and crosshair stages.
 
-import { COLOR_MA10, COLOR_MA20, COLOR_MA5, diagnoseMacd, FONT } from '../chart'
+import { COLOR_MA10, COLOR_MA5, diagnoseMacd, FONT } from '../chart'
+import { hasSubchart } from '../hooks/useSubchartMode'
 import { DOWN, fmtPrice, fmtVol, UP } from '../types'
+import { resolveExpmaColors, resolveMaColors } from '../utils/indicators'
+import { detectDailyLimitBar } from './klineLimit'
 import { isBarUp, type KlinePaint } from './klinePaintTypes'
 import { paintKlineTradeMarkers } from './klineTradeMarkers'
 
 export function paintBarsAndOverlay(c: KlinePaint): void {
-  const { ctx, props, xOfIdx, yOfPrice, volT, volH, plotL, plotW, priceT, slice, allBars, startIdx, barW, chartTheme, hoveredIndex } = c
-  const subMode = props.subchartMode ?? 'vol'
+  const { ctx, props, xOfIdx, yOfPrice, volT, volH, macdT, macdH, bottomY, plotL, plotW, priceT, slice, allBars, startIdx, barW, chartTheme, hoveredIndex } = c
+  const hasVol = hasSubchart(props.subchartMode, 'vol')
+  const hasMacd = hasSubchart(props.subchartMode, 'macd')
 
-    // 4. Candlesticks
+    // 4. Candlesticks (+ Tonghuashun-style thickened limit-up top / limit-down bottom cap lines)
+    const capH = 3
+    const capW = Math.max(barW, Math.min(c.slotW - 0.6, barW + 2))
+    const code = c.quote?.code
+    const name = c.quote?.name
+
     for (let i = 0; i < slice.length; i++) {
       const b = slice[i]
       const cx = xOfIdx(i)
       const globalIdx = startIdx + i
       const prevBar = globalIdx > 0 ? allBars[globalIdx - 1] : undefined
       const isUp = isBarUp(b, prevBar)
-      const color = isUp ? UP : DOWN
+      const color = isUp ? chartTheme.up : chartTheme.down
 
       ctx.strokeStyle = color
       ctx.fillStyle = color
@@ -37,22 +46,32 @@ export function paintBarsAndOverlay(c: KlinePaint): void {
       const botY = Math.max(yo, yc)
       const bodyH = Math.max(1.5, botY - topY)
 
-      ctx.fillRect(
-        Math.round(cx - barW / 2),
-        Math.round(topY),
-        Math.round(barW),
-        Math.round(bodyH)
-      )
+      ctx.fillRect(Math.round(cx - barW / 2), Math.round(topY), Math.round(barW), Math.round(bodyH))
+
+      // Daily limit-up / limit-down thickened cap line
+      const limitKind = detectDailyLimitBar({
+        bar: b, prevBar, fallbackPreClose: allBars.length === 1 ? c.quote?.preClose : undefined,
+        code, name, period: props.period,
+      })
+      if (limitKind === 'limit_up') {
+        const capY = Math.max(priceT, Math.round(Math.min(topY, yh)) - 2)
+        ctx.fillStyle = chartTheme.limitUpCap
+        ctx.fillRect(Math.round(cx - capW / 2), capY, Math.max(2, Math.round(capW)), capH)
+      } else if (limitKind === 'limit_down') {
+        const capY = Math.min(priceT + c.priceH - capH, Math.round(Math.max(botY, yl)) - 1)
+        ctx.fillStyle = chartTheme.limitDownCap
+        ctx.fillRect(Math.round(cx - capW / 2), capY, Math.max(2, Math.round(capW)), capH)
+      }
     }
 
-    // 5. Moving Average Curves (MA vs EXPMA)
-    const drawCurve = (key: 'ma5' | 'ma10' | 'ma20' | 'exp1' | 'exp2', strokeColor: string, lineWidth = 1.2) => {
+    // 5. Moving Average Curves (dynamic 1..8 MA lines with custom colors, or EXPMA)
+    const drawSeries = (getter: (bar: (typeof slice)[number]) => number | null | undefined, strokeColor: string, lineWidth = 1.2) => {
       ctx.strokeStyle = strokeColor
       ctx.lineWidth = lineWidth
       ctx.beginPath()
       let started = false
       for (let i = 0; i < slice.length; i++) {
-        const val = slice[i][key]
+        const val = getter(slice[i])
         if (val != null && Number.isFinite(val)) {
           const x = xOfIdx(i)
           const y = yOfPrice(val)
@@ -62,28 +81,30 @@ export function paintBarsAndOverlay(c: KlinePaint): void {
       if (started) ctx.stroke()
     }
 
+    const maPeriods = props.maPeriods?.length ? props.maPeriods : [5, 10, 20]
+    const maColors = resolveMaColors(maPeriods.length, props.maColors)
+    const expmaPeriods = props.expmaPeriods?.length ? props.expmaPeriods : [12, 50]
+    const expmaColors = resolveExpmaColors(expmaPeriods.length, props.expmaColors)
+    const maValAt = (bar: (typeof slice)[number], idx: number) =>
+      bar.maValues ? bar.maValues[idx] : (idx === 0 ? bar.ma5 : idx === 1 ? bar.ma10 : idx === 2 ? bar.ma20 : null)
+    const expValAt = (bar: (typeof slice)[number], idx: number) =>
+      bar.expmaValues ? bar.expmaValues[idx] : (idx === 0 ? bar.exp1 : idx === 1 ? bar.exp2 : null)
+
     const isExpma = props.overlayMode === 'expma'
     if (isExpma) {
-      drawCurve('exp1', chartTheme.expFast, 1.4)
-      drawCurve('exp2', chartTheme.expSlow, 1.4)
+      for (let m = 0; m < expmaPeriods.length; m++) {
+        drawSeries((b) => expValAt(b, m), expmaColors[m], 1.4)
+      }
     } else {
-      drawCurve('ma5', COLOR_MA5)
-      drawCurve('ma10', COLOR_MA10)
-      drawCurve('ma20', COLOR_MA20)
+      for (let m = 0; m < maPeriods.length; m++) {
+        drawSeries((b) => maValAt(b, m), maColors[m])
+      }
     }
 
     // Trade markers (B / S / T)
     paintKlineTradeMarkers({
-      ctx,
-      slice,
-      trades: props.trades,
-      xOfIdx,
-      yOfPrice,
-      plotL,
-      plotW,
-      priceT,
-      priceH: c.priceH,
-      hoveredIndex: hoveredIndex(),
+      ctx, slice, trades: props.trades, xOfIdx, yOfPrice,
+      plotL, plotW, priceT, priceH: c.priceH, hoveredIndex: hoveredIndex(),
     })
 
     // 6. Timeline Labels (e.g. 3 date stamps at bottom)
@@ -100,7 +121,7 @@ export function paintBarsAndOverlay(c: KlinePaint): void {
         const x = xOfIdx(idx)
         // Format YYYY-MM-DD -> MM-DD
         const shortDate = bar.date.length >= 10 ? bar.date.slice(5) : bar.date
-        ctx.fillText(shortDate, x, volT + volH + 2)
+        ctx.fillText(shortDate, x, bottomY + 2)
       }
     }
 
@@ -125,47 +146,42 @@ export function paintBarsAndOverlay(c: KlinePaint): void {
     ctx.fillText(badgeTxt, lx + 3, ly)
     lx += badgeW + 6
 
-    const [p1, p2, p3] = props.maPeriods ?? [5, 10, 20]
-    const [ep1, ep2] = props.expmaPeriods ?? [12, 50]
+    const p1 = maPeriods[0] ?? 5
+    const p2 = maPeriods[1] ?? 10
+    const legendMaxX = plotL + plotW + 24
 
     if (isExpma) {
-      if (activeBar.exp1 != null) {
-        ctx.fillStyle = chartTheme.expFast
-        const txt = `EXP${ep1}:${activeBar.exp1.toFixed(2)}`
+      for (let m = 0; m < expmaPeriods.length; m++) {
+        const val = expValAt(activeBar, m)
+        if (val == null) continue
+        const txt = `EXP${expmaPeriods[m]}:${val.toFixed(2)}`
+        const tw = ctx.measureText(txt).width
+        if (lx + tw > legendMaxX) break
+        ctx.fillStyle = expmaColors[m]
         ctx.fillText(txt, lx, ly)
-        lx += ctx.measureText(txt).width + 8
-      }
-      if (activeBar.exp2 != null) {
-        ctx.fillStyle = chartTheme.expSlow
-        ctx.fillText(`EXP${ep2}:${activeBar.exp2.toFixed(2)}`, lx, ly)
+        lx += tw + 6
       }
     } else {
-      if (activeBar.ma5 != null) {
-        ctx.fillStyle = COLOR_MA5
-        const txt = `MA${p1}:${activeBar.ma5.toFixed(2)}`
+      for (let m = 0; m < maPeriods.length; m++) {
+        const val = maValAt(activeBar, m)
+        if (val == null) continue
+        const txt = `MA${maPeriods[m]}:${val.toFixed(2)}`
+        const tw = ctx.measureText(txt).width
+        if (lx + tw > legendMaxX) break
+        ctx.fillStyle = maColors[m]
         ctx.fillText(txt, lx, ly)
-        lx += ctx.measureText(txt).width + 8
-      }
-      if (activeBar.ma10 != null) {
-        ctx.fillStyle = COLOR_MA10
-        const txt = `MA${p2}:${activeBar.ma10.toFixed(2)}`
-        ctx.fillText(txt, lx, ly)
-        lx += ctx.measureText(txt).width + 8
-      }
-      if (activeBar.ma20 != null) {
-        ctx.fillStyle = COLOR_MA20
-        ctx.fillText(`MA${p3}:${activeBar.ma20.toFixed(2)}`, lx, ly)
+        lx += tw + 6
       }
     }
 
-    // Render Subchart legend: VOL vs MACD
+    // Render Subchart legends (VOL and/or MACD independently)
     ctx.font = FONT
     ctx.textAlign = 'left'
     ctx.textBaseline = 'top'
-    let subLx = plotL + 2
-    const subLy = volT + 1
 
-    if (subMode === 'vol') {
+    if (hasVol && volH > 0) {
+      let subLx = plotL + 2
+      const subLy = volT + 1
       ctx.fillStyle = isBarUp(activeBar, prevActiveBar) ? UP : DOWN
       const vTxt = `VOL:${fmtVol(activeBar.volume)}`
       ctx.fillText(vTxt, subLx, subLy)
@@ -187,7 +203,11 @@ export function paintBarsAndOverlay(c: KlinePaint): void {
         const txt2 = `MA${p2}:${fmtVol(s2 / p2)}`
         ctx.fillText(txt2, subLx, subLy)
       }
-    } else {
+    }
+
+    if (hasMacd && macdH > 0) {
+      let subLx = plotL + 2
+      const subLy = macdT + 1
       if (activeBar.dif != null) {
         ctx.fillStyle = '#38bdf8'
         const txt = `DIF:${activeBar.dif.toFixed(2)}`
@@ -235,7 +255,7 @@ export function paintBarsAndOverlay(c: KlinePaint): void {
       // Vertical line across whole chart
       ctx.beginPath()
       ctx.moveTo(hx, priceT)
-      ctx.lineTo(hx, volT + volH)
+      ctx.lineTo(hx, bottomY)
       ctx.stroke()
 
       // Horizontal line through close price
@@ -259,11 +279,11 @@ export function paintBarsAndOverlay(c: KlinePaint): void {
 
       // Bottom date badge
       ctx.fillStyle = 'rgba(30, 41, 59, 0.9)'
-      ctx.fillRect(hx - 22, volT + volH + 1, 44, 12)
+      ctx.fillRect(hx - 22, bottomY + 1, 44, 12)
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)'
-      ctx.strokeRect(hx - 22, volT + volH + 1, 44, 12)
+      ctx.strokeRect(hx - 22, bottomY + 1, 44, 12)
       ctx.fillStyle = '#f3f4f6'
       ctx.textAlign = 'center'
-      ctx.fillText(hBar.date.slice(5), hx, volT + volH + 7)
+      ctx.fillText(hBar.date.slice(5), hx, bottomY + 7)
     }
 }

@@ -39,6 +39,32 @@ describe('computeKLineExpma', () => {
     computeKLineExpma(bars)
     expect(bars).toEqual([])
   })
+
+  it('computes dynamic 4-line EXPMA into expmaValues and syncs exp1/exp2', () => {
+    const bars = makeBars([10, 11, 12, 13, 14, 15])
+    computeKLineExpma(bars, [3, 5, 10, 20])
+    const last = bars[bars.length - 1]
+    expect(last.expmaValues).toHaveLength(4)
+    expect(last.expmaValues![0]).toBe(last.exp1)
+    expect(last.expmaValues![1]).toBe(last.exp2)
+    // Shorter period tracks rising close more closely than longer period
+    expect(last.expmaValues![0]!).toBeGreaterThan(last.expmaValues![1]!)
+    expect(last.expmaValues![1]!).toBeGreaterThan(last.expmaValues![2]!)
+    expect(last.expmaValues![2]!).toBeGreaterThan(last.expmaValues![3]!)
+  })
+
+  it('handles single-line EXPMA cleanly in compute and diagnose', () => {
+    const bars = makeBars([10, 11, 12, 13, 14])
+    computeKLineExpma(bars, [5])
+    expect(bars[4].expmaValues).toHaveLength(1)
+    expect(bars[4].exp1).toBe(bars[4].expmaValues![0])
+    expect(bars[4].exp2).toBeNull()
+    const diag = diagnoseExpma(bars, 15, [5])
+    expect(diag).not.toBeNull()
+    expect(diag!.tone).toBe('bull')
+    expect(diag!.fastPeriod).toBe(5)
+    expect(diag!.slowPeriod).toBe(5)
+  })
 })
 
 describe('diagnoseExpma', () => {

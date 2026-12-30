@@ -2,32 +2,35 @@ import { createEffect, createSignal, Show } from 'solid-js'
 import { invoke } from '@tauri-apps/api/core'
 import './Mini.css'
 
-import { getSavedTrendSubmode, STORAGE_KEY_TREND_SUBMODE } from '../components/FooterControls'
+import { sanitizeTrendForQuote } from '../chart'
+import { getSavedTrendSubmode } from '../components/FooterControls'
 import { Grip } from '../components/Grip'
-import { MiniBody, type MiniMode } from './MiniBody'
-import { MiniEmpty } from './MiniEmpty'
-import { PillTabs } from '../components/PillTabs'
+import { MiniSearchBar } from '../components/mini/MiniSearchBar'
+import { sameCode, usePreviewTabs } from '../components/mini/usePreviewTabs'
+import { PillTabs, type PillTabItem } from '../components/PillTabs'
 import { GroupDropdown } from '../components/watch/GroupDropdown'
-import { useHistoryDrill } from './useHistoryDrill'
 import { useMainOverlayMode } from '../hooks/useMainOverlayMode'
 import { useSubchartMode } from '../hooks/useSubchartMode'
 import { ALL_GROUP_ID, filterQuotesByGroup, filterWatchlistByGroup } from '../services/watchlistGroups'
 import { miniModeOverride, selectMiniStock, selectedIndex, setActiveMiniMode, setMiniModeOverride, setSelected, snapshot } from '../store'
-import { fetchAvailableHistoryDates, fetchKLine, fetchMultiDayTrend, setTrendTargets } from '../tauri'
+import { setTrendTargets } from '../tauri'
 import {
   isIndexCode,
   resolveIndicatorParams,
   type AuctionPoint,
   type KLineBar,
-  type KLineData,
-  type KlinePeriod,
-  type MultiDayTrend,
   type TrendPoint,
 } from '../types'
+import { MiniBody, type MiniMode } from './MiniBody'
+import { MiniEmpty } from './MiniEmpty'
+import { useHistoryDrill } from './useHistoryDrill'
+import { useMiniDataLoaders } from './useMiniDataLoaders'
+import { MAX_TREND_DAYS, sliceMultiDayTrend, useMultiDayZoom } from './useMultiDayZoom'
 
 /**
  * Layout 2 — 迷你图.
- * Fast pill tabs, mouse wheel stock cycling, hover crosshair display & intraday high/low stats.
+ * Fast pill tabs + preview tabs + top-right stock search, 1~5 day wheel zoom,
+ * hover crosshair display & intraday high/low stats.
  */
 export function Mini(props: { flash: boolean }) {
   const s = () => snapshot()!
@@ -40,43 +43,13 @@ export function Mini(props: { flash: boolean }) {
     getSavedTrendSubmode() === 'five_day' ? 'five_day' : null
   )
 
-  createEffect(() => {
-    const override = miniModeOverride()
-    if (override) {
-      drill.clearHistoryDrill()
-      setManualMode(override)
-      setMiniModeOverride(null)
-    }
-  })
-
-  const STORAGE_KEY_KLINE_PERIOD = 'kline_period'
-  const getSavedKlinePeriod = (): KlinePeriod => {
-    try {
-      const p = localStorage.getItem(STORAGE_KEY_KLINE_PERIOD) as KlinePeriod
-      if (p && ['15m', '30m', '60m', '120m', 'day', 'week'].includes(p)) return p
-    } catch {}
-    return 'day'
-  }
-
-  const [klineCache, setKlineCache] = createSignal<Record<string, KLineData | null>>({})
-  const [klineLoading, setKlineLoading] = createSignal(false)
-  const [klinePeriod, setKlinePeriod] = createSignal<KlinePeriod>(getSavedKlinePeriod())
-  const [multiTrendCache, setMultiTrendCache] = createSignal<Record<string, MultiDayTrend | null>>({})
-  const [multiTrendLoading, setMultiTrendLoading] = createSignal(false)
-  const [diskDatesCache, setDiskDatesCache] = createSignal<Record<string, string[]>>({})
-  const { subchartMode, setSubchartMode: toggleSubchartMode } = useSubchartMode()
+  const { subchartMode, toggleSubchart } = useSubchartMode()
   const { overlayMode, toggleOverlayMode } = useMainOverlayMode(() => s()?.config?.indicatorConfig?.mainOverlay)
-
-  const handleSelectPeriod = (p: KlinePeriod) => {
-    drill.clearHistoryDrill()
-    setKlinePeriod(p)
-    try { localStorage.setItem(STORAGE_KEY_KLINE_PERIOD, p) } catch {}
-  }
 
   const activeGroupId = () => s()?.config.activeGroupId ?? ALL_GROUP_ID
   const watchlist = () => filterWatchlistByGroup(s()?.config.watchlist ?? [], activeGroupId())
   const quotes = () => filterQuotesByGroup(s()?.quotes ?? [], s()?.config.watchlist ?? [], activeGroupId())
-  const item = () => {
+  const watchItem = () => {
     const list = watchlist()
     return list[selectedIndex()] ?? list[0]
   }
@@ -86,20 +59,6 @@ export function Mini(props: { flash: boolean }) {
     if (n > 0 && selectedIndex() >= n) setSelected(0)
   })
 
-  const indicatorParams = () => resolveIndicatorParams(item(), s()?.config?.indicatorConfig)
-  const quote = () => {
-    const it = item()
-    return it ? quotes().find((q) => q.code === it.code) : undefined
-  }
-
-  const kline = () => {
-    const c = quote()?.code
-    const k = c ? `${c}:${klinePeriod()}` : undefined
-    const d = k ? klineCache()[k] : undefined
-    return d ?? undefined
-  }
-
-  const isIndex = () => isIndexCode(quote()?.code ?? '')
   const activeMode = () => {
     const m = manualMode()
     if (m === 'kline' || m === 'five_day' || m === 'trend') return m
@@ -110,76 +69,78 @@ export function Mini(props: { flash: boolean }) {
     setActiveMiniMode(activeMode())
   })
 
+  const previews = usePreviewTabs({
+    snapshot: s,
+    visibleWatchlist: watchlist,
+    visibleQuotes: quotes,
+    selectedIndex,
+    setSelected,
+    onSelectWatchlistTab: selectMiniStock,
+    activeMode,
+  })
+
+  const isPreview = () => Boolean(previews.activePreview())
+  const item = () => (isPreview() ? undefined : watchItem())
+  const quote = () => {
+    const pq = previews.activePreviewQuote()
+    if (pq) return pq
+    const it = watchItem()
+    return it ? quotes().find((q) => q.code === it.code) : undefined
+  }
+  const indicatorParams = () => resolveIndicatorParams(item(), s()?.config?.indicatorConfig)
+  const isIndex = () => isIndexCode(quote()?.code ?? '')
+
   const clearHover = () => {
     setHoveredPoint(null); setHoveredPointExtra(null); setHoveredAuctionPoint(null); setHoveredKBar(null); setHoveredKExtra(null)
   }
 
-  const allDrillableDates = () => {
-    const c = quote()?.code
-    if (!c) return []
-    const mem = multiTrendCache()[c]?.days.map((d) => d.date.replace(/-/g, '').slice(0, 8)) ?? []
-    const disk = (diskDatesCache()[c] ?? []).map((d) => d.replace(/-/g, '').slice(0, 8))
-    return Array.from(new Set([...mem, ...disk])).sort()
-  }
+  const loaders = useMiniDataLoaders({
+    quoteCode: () => quote()?.code,
+    activeMode,
+    isDrilling: () => Boolean(drill.historyDrillDay()),
+    onClearHistoryDrill: () => drill.clearHistoryDrill(),
+  })
 
   const drill = useHistoryDrill({
     quoteCode: () => quote()?.code,
-    multiTrendCache,
-    allDrillableDates,
+    multiTrendCache: loaders.multiTrendCache,
+    allDrillableDates: loaders.allDrillableDates,
     setManualMode,
     onClearHover: () => { setHoveredPoint(null); setHoveredPointExtra(null) },
   })
 
-  // Load disk archived dates on demand (only for five_day/kline views or active history drill)
-  createEffect(() => {
-    const code = quote()?.code
-    const mode = activeMode()
-    if ((mode === 'five_day' || mode === 'kline' || drill.historyDrillDay()) && code && !(code in diskDatesCache())) {
-      void fetchAvailableHistoryDates(code).then((dates) => {
-        setDiskDatesCache((prev) => ({ ...prev, [code]: dates ?? [] }))
-      })
-    }
+  const multiZoom = useMultiDayZoom({
+    activeMode,
+    setManualMode,
+    isDrilling: () => Boolean(drill.historyDrillDay()),
+    availableDays: () => {
+      const c = quote()?.code
+      const days = c ? loaders.multiTrendCache()[c]?.days : undefined
+      return days && days.length > 0 ? days.length : MAX_TREND_DAYS
+    },
+    onClearHover: clearHover,
   })
 
-  // Lazy-load 5-day trend data on demand (for five_day view or kline drill-down)
   createEffect(() => {
-    const code = quote()?.code
-    const mode = activeMode()
-    if ((mode === 'five_day' || mode === 'kline') && code && !(code in multiTrendCache()) && !multiTrendLoading()) {
-      setMultiTrendLoading(true)
-      fetchMultiDayTrend(code)
-        .then((data) => {
-          setMultiTrendCache((prev) => ({ ...prev, [code]: data ?? null }))
-        })
-        .finally(() => setMultiTrendLoading(false))
-    }
-  })
-
-  // Lazy-load candlestick data on demand
-  createEffect(() => {
-    const code = quote()?.code
-    const mode = activeMode()
-    const period = klinePeriod()
-    const key = code ? `${code}:${period}` : ''
-    if (mode === 'kline' && code && key && !(key in klineCache()) && !klineLoading()) {
-      setKlineLoading(true)
-      fetchKLine(code, period)
-        .then((data) => {
-          setKlineCache((prev) => ({ ...prev, [key]: data ?? null }))
-        })
-        .finally(() => setKlineLoading(false))
+    const override = miniModeOverride()
+    if (override) {
+      drill.clearHistoryDrill()
+      previews.clearActivePreview()
+      multiZoom.syncFromOverride(override)
+      setManualMode(override)
+      setMiniModeOverride(null)
     }
   })
 
   createEffect(() => {
-    selectedIndex()
+    quote()?.code
     clearHover()
   })
 
   let lastTrendTarget = ''
   let trendDebounceTimer: ReturnType<typeof setTimeout> | undefined
   createEffect(() => {
-    const code = item()?.code
+    const code = quote()?.code
     if (code && code !== lastTrendTarget) {
       lastTrendTarget = code
       if (trendDebounceTimer) clearTimeout(trendDebounceTimer)
@@ -189,21 +150,51 @@ export function Mini(props: { flash: boolean }) {
     }
   })
 
-  let lastWheelTime = 0
-  const handleWheel = (e: WheelEvent) => {
+  let lastTabWheelTime = 0
+  const handleTabsWheel = (e: WheelEvent) => {
+    const total = quotes().length + previews.previewTabs().length
+    if (total <= 1) return
+    e.preventDefault(); e.stopPropagation()
+    const now = Date.now()
+    if (now - lastTabWheelTime < 60) return
+    lastTabWheelTime = now
+    if (e.deltaY > 0) previews.stepCombinedTab(1)
+    else if (e.deltaY < 0) previews.stepCombinedTab(-1)
+  }
+
+  const handleCardWheel = (e: WheelEvent) => {
     if (drill.historyDrillDay()) {
       e.preventDefault(); e.stopPropagation()
       drill.stepHistoryDay(e.deltaY > 0 ? 1 : -1)
-      return
     }
-    const n = quotes().length
-    if (n <= 1) return
-    e.preventDefault()
-    const now = Date.now()
-    if (now - lastWheelTime < 60) return
-    lastWheelTime = now
-    if (e.deltaY > 0) setSelected((selectedIndex() + 1) % n)
-    else if (e.deltaY < 0) setSelected((selectedIndex() - 1 + n) % n)
+  }
+
+  const combinedTabs = (): PillTabItem[] => [
+    ...quotes().map((q) => ({ id: q.code, label: q.name, title: `${q.name} (${q.code})` })),
+    ...previews.previewTabs().map((p) => ({
+      id: p.code,
+      label: p.name,
+      title: `${p.name} (${p.code}) — 临时预览标签页，中键或点×关闭`,
+      preview: true,
+      onClose: () => previews.closePreviewTab(p.code),
+    })),
+  ]
+
+  const activeTabIndex = () => {
+    const code = previews.activePreviewCode()
+    if (!code) return selectedIndex()
+    const idx = previews.previewTabs().findIndex((p) => sameCode(p.code, code))
+    return idx >= 0 ? quotes().length + idx : selectedIndex()
+  }
+
+  const handleTabSelect = (idx: number) => {
+    const watchCount = quotes().length
+    if (idx < watchCount) {
+      previews.selectWatchlistTab(idx)
+    } else {
+      const target = previews.previewTabs()[idx - watchCount]
+      if (target) previews.selectPreviewTab(target.code)
+    }
   }
 
   return (
@@ -211,7 +202,7 @@ export function Mini(props: { flash: boolean }) {
       class="card layout-mini-card"
       classList={{ flash: props.flash }}
       data-tauri-drag-region
-      onWheel={handleWheel}
+      onWheel={handleCardWheel}
       onContextMenu={(e) => {
         e.preventDefault(); e.stopPropagation()
         const c = quote()?.code
@@ -220,62 +211,65 @@ export function Mini(props: { flash: boolean }) {
     >
       <PillTabs
         prefix={<GroupDropdown />}
-        items={quotes().map((q) => ({ id: q.code, label: q.name, title: `${q.name} (${q.code})` }))}
-        selectedIndex={selectedIndex()}
-        onSelect={selectMiniStock}
+        suffix={
+          <MiniSearchBar
+            watchlist={s()?.config.watchlist ?? []}
+            previewTabs={previews.previewTabs()}
+            onSelectResult={(res) => {
+              drill.clearHistoryDrill()
+              previews.openFromSearch(res)
+            }}
+            onQuickAdd={(res) => {
+              void previews.promoteToWatchlist({ code: res.code, name: res.name, category: res.category })
+            }}
+          />
+        }
+        items={combinedTabs()}
+        selectedIndex={activeTabIndex()}
+        onSelect={handleTabSelect}
+        onWheel={handleTabsWheel}
         onItemContextMenu={(tabItem) => {
           void invoke('show_context_menu', { code: String(tabItem.id) })
         }}
       />
 
-      <Show when={quote()} fallback={<MiniEmpty item={item()} status={s().status} />}>
+      <Show when={quote()} fallback={<MiniEmpty item={watchItem()} status={s().status} />}>
         {(q) => (
           <MiniBody
-            quote={q}
-            item={item}
-            snapshot={s}
-            activeMode={activeMode}
-            isIndex={isIndex}
-            kline={kline}
-            indicatorParams={indicatorParams}
-            subchartMode={subchartMode}
-            overlayMode={overlayMode}
+            quote={q} item={item} snapshot={s} activeMode={activeMode} isIndex={isIndex} kline={loaders.kline}
+            indicatorParams={indicatorParams} subchartMode={subchartMode} overlayMode={overlayMode}
             onToggleOverlayMode={toggleOverlayMode}
-            onToggleSubchart={() => toggleSubchartMode(subchartMode() === 'macd' ? 'vol' : 'macd')}
-            onSelectMode={(m) => {
-              drill.clearHistoryDrill()
-              if (m === 'five_day' || m === 'trend') {
-                try { localStorage.setItem(STORAGE_KEY_TREND_SUBMODE, m) } catch {}
-              }
-              setManualMode(m)
-            }}
-            klinePeriod={klinePeriod}
-            onSelectPeriod={handleSelectPeriod}
+            onToggleSubchart={toggleSubchart}
+            onSelectMode={(m) => { drill.clearHistoryDrill(); multiZoom.selectMode(m) }}
+            trendDays={multiZoom.trendDays}
+            onSelectTrendDays={(d) => { drill.clearHistoryDrill(); multiZoom.selectTrendDays(d) }}
+            onChartWheel={multiZoom.handleChartWheel}
+            klinePeriod={loaders.klinePeriod} onSelectPeriod={loaders.selectPeriod}
+            multiTrendLoading={() => loaders.multiTrendLoading() || !(q().code in loaders.multiTrendCache())}
             multiDayTrend={() => {
-              const c = q().code
-              const d = c ? multiTrendCache()[c] : undefined
-              return d ?? undefined
+              const cur = q()
+              const raw = cur.code ? loaders.multiTrendCache()[cur.code] : undefined
+              if (activeMode() !== 'five_day') return raw ?? undefined
+              const live = sanitizeTrendForQuote(s().trends[cur.code], cur)
+              return sliceMultiDayTrend(raw, multiZoom.trendDays(), live)
             }}
-            drillableDates={allDrillableDates}
-            historyDrillDay={drill.historyDrillDay}
-            drillOrigin={drill.drillOrigin}
-            hasPrevHistoryDay={drill.hasPrevHistoryDay}
-            hasNextHistoryDay={drill.hasNextHistoryDay}
-            onPrevHistoryDay={() => drill.stepHistoryDay(-1)}
-            onNextHistoryDay={() => drill.stepHistoryDay(1)}
+            drillableDates={loaders.allDrillableDates}
+            historyDrillDay={drill.historyDrillDay} drillOrigin={drill.drillOrigin}
+            hasPrevHistoryDay={drill.hasPrevHistoryDay} hasNextHistoryDay={drill.hasNextHistoryDay}
+            onPrevHistoryDay={() => drill.stepHistoryDay(-1)} onNextHistoryDay={() => drill.stepHistoryDay(1)}
             onSelectDay={(day, origin = 'five_day') => drill.enterHistoryDrill(day, origin)}
             onExitHistoryDrill={drill.exitHistoryDrill}
+            isPreview={isPreview}
+            onAddPreviewToWatchlist={() => {
+              const p = previews.activePreview()
+              if (p) void previews.promoteToWatchlist(p)
+            }}
             hover={{
-              point: hoveredPoint,
-              setPoint: setHoveredPoint,
-              pointExtra: hoveredPointExtra,
-              setPointExtra: setHoveredPointExtra,
-              auctionPoint: hoveredAuctionPoint,
-              setAuctionPoint: setHoveredAuctionPoint,
-              kbar: hoveredKBar,
-              setKbar: setHoveredKBar,
-              kbarExtra: hoveredKExtra,
-              setKbarExtra: setHoveredKExtra,
+              point: hoveredPoint, setPoint: setHoveredPoint,
+              pointExtra: hoveredPointExtra, setPointExtra: setHoveredPointExtra,
+              auctionPoint: hoveredAuctionPoint, setAuctionPoint: setHoveredAuctionPoint,
+              kbar: hoveredKBar, setKbar: setHoveredKBar,
+              kbarExtra: hoveredKExtra, setKbarExtra: setHoveredKExtra,
             }}
           />
         )}

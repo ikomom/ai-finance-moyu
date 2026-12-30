@@ -1,6 +1,6 @@
 //! Assemble the demo snapshot from the fixtures.
 
-import type { Quote, Snapshot, Trend } from '../types'
+import type { KLineBar, KLineData, Quote, Snapshot, Trend } from '../types'
 import { SEEDS, buildTrend, round } from './fixtures'
 
 export function demoSnapshot(): Snapshot {
@@ -34,7 +34,14 @@ export function demoSnapshot(): Snapshot {
     })
   }
 
-  const layoutParam = new URLSearchParams(location.search).get('layout')
+  const params = new URLSearchParams(location.search)
+  const layoutParam = params.get('layout')
+  const themeParam = params.get('theme')
+  const overlayParam = params.get('overlay') === 'expma' ? 'expma' as const : 'ma' as const
+  const maParam = params.get('ma')?.split(',').map(Number).filter((n) => n > 0)
+  const maColorsParam = params.get('maColors')?.split(',').map((c) => (c.startsWith('#') ? c : `#${c}`))
+  const expmaParam = params.get('expma')?.split(',').map(Number).filter((n) => n > 0)
+  const expmaColorsParam = params.get('expmaColors')?.split(',').map((c) => (c.startsWith('#') ? c : `#${c}`))
 
   return {
     config: {
@@ -45,6 +52,20 @@ export function demoSnapshot(): Snapshot {
         priceLines: s.priceLines ?? [],
       })),
       layout: layoutParam === 'bar' || layoutParam === 'list' || layoutParam === 'market' ? layoutParam : 'mini',
+      theme: themeParam === 'light' ? 'light' : 'dark',
+      ...(maParam?.length || expmaParam?.length || overlayParam === 'expma'
+        ? {
+            indicatorConfig: {
+              preset: 'custom' as const,
+              mainOverlay: overlayParam,
+              ma: maParam?.length ? maParam : [5, 10, 20],
+              maColors: maColorsParam,
+              expma: expmaParam?.length ? expmaParam : [12, 50],
+              expmaColors: expmaColorsParam,
+              macd: [12, 26, 9] as [number, number, number],
+            },
+          }
+        : {}),
       opacity: 1,
       dataSource: 'tencent',
       hotkeys: {
@@ -245,4 +266,42 @@ export function demoSnapshot(): Snapshot {
       updatedAt: '15:00:00',
     },
   }
+}
+
+/** Deterministic daily K-line fixture for plain-browser UI preview (includes 涨停/一字涨停/跌停 bars). */
+export function demoKLine(code: string): KLineData {
+  const seed = SEEDS.find((s) => s.code === code) ?? SEEDS[0]
+  const base = seed.preClose > 0 ? seed.preClose : 10
+  const bars: KLineBar[] = []
+  let prev = round(base * 0.86, 2)
+
+  // 22 trading days ending 2026-10-08 with realistic swings + limit-up/limit-down showcases
+  const moves = [
+    0.012, -0.008, 0.025, -0.015, 0.018,
+    0.10, // idx 5: 实体涨停 (+10%)
+    0.10, // idx 6: 一字涨停 (+10%)
+    -0.022, 0.014, -0.018, -0.01,
+    -0.10, // idx 11: 实体跌停 (-10%)
+    0.024, 0.015, -0.009, 0.032, -0.012,
+    0.016, 0.10, // idx 18: 实体涨停 (+10%)
+    -0.015, 0.008, 0.011,
+  ]
+  for (let i = 0; i < moves.length; i++) {
+    const pct = moves[i]
+    const close = round(prev * (1 + pct), 2)
+    const isOneLine = i === 6
+    const open = isOneLine ? close
+      : pct >= 0.099 ? round(prev * 1.02, 2)
+      : pct <= -0.099 ? round(prev * 0.96, 2)
+      : round(prev * (1 + pct * 0.25), 2)
+    const high = isOneLine ? close : round(Math.max(open, close) * (pct >= 0.099 ? 1 : 1.012), 2)
+    const low = isOneLine ? close : round(Math.min(open, close) * (pct <= -0.099 ? 1 : 0.988), 2)
+    bars.push({
+      date: `2026-09-${String(i + 1).padStart(2, '0')}`,
+      open, close, high, low,
+      volume: Math.round(18000 + Math.abs(pct) * 420000 + (i % 5) * 3500),
+    })
+    prev = close
+  }
+  return { code, bars, maSignal: 'bull_aligned', maComment: '多头排列' }
 }

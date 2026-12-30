@@ -195,6 +195,7 @@ pub fn run() {
             commands::set_widget_focusable,
             commands::show_context_menu,
             commands::search_securities,
+            commands::set_preview_codes,
             commands::set_trend_targets,
             commands::get_kline,
             commands::get_global_kline,

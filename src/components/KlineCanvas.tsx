@@ -1,5 +1,6 @@
 import { createEffect, createSignal, onCleanup, onMount } from 'solid-js'
 
+import type { SubchartMode } from '../hooks/useSubchartMode'
 import {
   type KLineBar,
   type KLineData,
@@ -18,10 +19,12 @@ export interface KlineCanvasProps {
   priceLines?: PriceLine[]
   compact?: boolean
   trades?: TradeRecord[]
-  subchartMode?: 'vol' | 'macd'
+  subchartMode?: SubchartMode
   overlayMode?: 'ma' | 'expma'
-  maPeriods?: [number, number, number]
-  expmaPeriods?: [number, number]
+  maPeriods?: number[]
+  maColors?: string[]
+  expmaPeriods?: number[]
+  expmaColors?: string[]
   macdParams?: [number, number, number]
   period?: string
   drillableDates?: string[]
@@ -262,7 +265,10 @@ export function KlineCanvas(props: KlineCanvasProps) {
     props.costPrice
     props.subchartMode
     props.overlayMode
+    props.maPeriods
+    props.maColors
     props.expmaPeriods
+    props.expmaColors
     visibleCount()
     offsetRight()
     hoveredIndex()

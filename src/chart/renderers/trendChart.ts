@@ -1,13 +1,11 @@
 import { isIndexCode } from '../../types'
-import { computeMinuteMacd } from '../../utils/indicators'
 import { drawCrosshair, drawHorizontalLevel, setupCanvasDpi } from '../canvasUtils'
 import { FONT, getChartTheme } from '../theme'
 import type { DrawOptions } from '../types'
-import { FULL_SLOTS, SLOTS, slotOf, slotOfFullTrend } from '../scale'
+import { FULL_SLOTS, SLOTS } from '../scale'
 import { drawGrid, drawPriceAxis, drawTimeAxis, type PlotGeometry } from './trendAxes'
 import { buildUnifiedChartData, computeUnifiedMaxDev, isFullSpectrumActive } from './trendData'
-import { drawMacdSubchart } from './macdRenderer'
-import { drawMinuteVolumeSubchart } from './volumeRenderer'
+import { computeTrendSubchartLayout, drawTrendSubcharts } from './trendSubchart'
 import { drawTrendPrice } from './trendRenderer'
 import { drawTradePoints } from './tradePointsRenderer'
 
@@ -30,12 +28,9 @@ export function drawTrend(canvas: HTMLCanvasElement, opts: DrawOptions): void {
   const plotW = Math.max(1, cssW - pad.left - pad.right)
   const plotH = Math.max(1, cssH - pad.top - pad.bottom)
 
-  // Split plotH into price section (66%) and subchart (34%)
-  const priceH = Math.max(30, Math.round(plotH * 0.66))
-  const volGap = 2
-  const volT = plotT + priceH + volGap
-  const volH = Math.max(12, plotH - priceH - volGap)
-  const subPlotH = Math.max(8, volH - 2)
+  // Split plotH dynamically for multi-select subcharts (none / vol / macd / both)
+  const subLayout = computeTrendSubchartLayout(plotT, plotH, opts.subchartMode)
+  const { priceH, volT, volH, macdT, macdH, totalH } = subLayout
 
   const isStaleTrend = Boolean(
     opts.auction?.date &&
@@ -57,7 +52,7 @@ export function drawTrend(canvas: HTMLCanvasElement, opts: DrawOptions): void {
   const span = yTop - yMin || 1
 
   const yOf = (price: number) => plotT + (1 - (price - yMin) / span) * priceH
-  const geo: PlotGeometry = { plotL, plotT, plotW, priceH, volT, volH }
+  const geo: PlotGeometry = { plotL, plotT, plotW, priceH, volT, volH, macdT, macdH, totalH }
 
   // --- grid ---------------------------------------------------------------
   drawGrid(ctx, theme, geo, isGlobal, useFullSpectrum)
@@ -106,65 +101,22 @@ export function drawTrend(canvas: HTMLCanvasElement, opts: DrawOptions): void {
     isIndex: isIdx,
   })
 
-  // --- subchart: switchable VOL vs MACD ------------------------------------
-  const subMode = opts.subchartMode ?? 'vol'
-
-  let activeVolIdx: number | null = null
-  if (opts.hoverSlot != null && volumeItems.length > 0) {
-    let minDiff = 999
-    for (let i = 0; i < volumeItems.length; i++) {
-      const diff = Math.abs(volumeItems[i].slot - opts.hoverSlot)
-      if (diff < minDiff) {
-        minDiff = diff
-        activeVolIdx = i
-      }
-    }
-  }
-
-  if (subMode === 'vol') {
-    const barW = Math.max(1, (plotW / totalSlots) * 0.82)
-    drawMinuteVolumeSubchart({
-      ctx,
-      plotL,
-      plotW,
-      volT,
-      volH,
-      subPlotH,
-      items: volumeItems,
-      barWidth: barW,
-      activeIdx: activeVolIdx,
-      scaleMode: opts.volumeScaleMode ?? 'linear',
-    })
-  } else {
-    let activeContinuousIdx: number | null = null
-    const getContinuousSlot = (t: number, i: number) =>
-      isGlobal ? (i / Math.max(1, points.length - 1)) * 240 : (useFullSpectrum ? slotOfFullTrend(t) : slotOf(t))
-
-    if (opts.hoverSlot != null && points.length > 0) {
-      let minDiff = 999
-      for (let i = 0; i < points.length; i++) {
-        const slot = getContinuousSlot(points[i].time, i)
-        const diff = Math.abs(slot - opts.hoverSlot)
-        if (diff < minDiff) {
-          minDiff = diff
-          activeContinuousIdx = i
-        }
-      }
-    }
-    const minuteMacd = computeMinuteMacd(points, opts.macdParams)
-    drawMacdSubchart({
-      ctx,
-      plotL,
-      plotW,
-      volT,
-      volH,
-      subPlotH,
-      series: minuteMacd,
-      getX: (i) => xOf(getContinuousSlot(points[i].time, i)),
-      barWidth: Math.max(1, (plotW / totalSlots) * 0.72),
-      activeIdx: activeContinuousIdx,
-    })
-  }
+  // --- subcharts: multi-select VOL / MACD / both / none --------------------
+  drawTrendSubcharts({
+    ctx,
+    plotL,
+    plotW,
+    totalSlots,
+    layout: subLayout,
+    points,
+    volumeItems,
+    xOf,
+    hoverSlot: opts.hoverSlot,
+    isGlobal,
+    useFullSpectrum,
+    volumeScaleMode: opts.volumeScaleMode ?? 'linear',
+    macdParams: opts.macdParams,
+  })
 
   // --- crosshair on hover -------------------------------------------------
   if (opts.hoverSlot != null && pricePoints.length > 0) {
@@ -186,7 +138,7 @@ export function drawTrend(canvas: HTMLCanvasElement, opts: DrawOptions): void {
       plotL,
       plotW,
       plotT,
-      plotH: priceH + volGap + volH,
+      plotH: totalH,
       color: 'rgba(255,255,255,0.45)',
       dash: [2, 2],
       dotRadius: 2.5,

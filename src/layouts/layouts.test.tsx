@@ -10,7 +10,7 @@ import { render } from 'solid-js/web'
 import { Global } from './Global'
 import { Mini } from './Mini'
 import { localTodayYmd } from '../components/portfolio/tradeHelpers'
-import { setSnapshot } from '../store'
+import { setSelected, setSnapshot } from '../store'
 import type { MarketIndex, Snapshot } from '../types'
 
 // jsdom has no ResizeObserver; the chart canvases observe their container.
@@ -293,6 +293,55 @@ describe('Mini layout', () => {
 
     expect(host.textContent).toContain('这个分组还没有股票')
     expect(host.querySelector('.mini-empty-add')).toBeTruthy()
+    host.remove()
+  })
+
+  it('expands multi-day trend on chart wheel while keeping stock cycling on top pill tabs', () => {
+    localStorage.removeItem('trend_view_submode')
+    setSelected(0)
+    const base = snapshotWith()
+    const snap = snapshotWith({
+      config: {
+        ...base.config,
+        watchlist: [
+          ...base.config.watchlist,
+          { code: 'sz300750', name: '宁德时代', costPrice: null, shares: null, priceLines: [] },
+        ],
+      },
+      quotes: [
+        ...base.quotes,
+        {
+          ...base.quotes[0],
+          code: 'sz300750',
+          name: '宁德时代',
+          price: 250,
+          preClose: 245,
+          change: 5,
+          changePct: 2.04,
+        },
+      ],
+    })
+    setSnapshot(snap)
+    const host = mount(() => Mini({ flash: false }))
+
+    const trendBtn = () => host.querySelector('.mode-pill.trend-main-pill')
+    const chartLeft = host.querySelector('.mini-chart-left')!
+    const tabsBar = host.querySelector('.mini-tabs-bar')!
+
+    expect(trendBtn()?.textContent?.trim()).toBe('分时')
+    expect(host.querySelector('.stock-tab.active')?.textContent?.trim()).toBe('浦发银行')
+
+    // Wheel down on chart area -> expands to 2日 without switching stock
+    chartLeft.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true }))
+    expect(trendBtn()?.textContent?.trim()).toBe('2日')
+    expect(host.querySelector('.stock-tab.active')?.textContent?.trim()).toBe('浦发银行')
+
+    // Wheel down on top PillTabs -> switches to next stock
+    tabsBar.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true }))
+    expect(host.querySelector('.stock-tab.active')?.textContent?.trim()).toBe('宁德时代')
+
+    localStorage.removeItem('trend_view_submode')
+    setSelected(0)
     host.remove()
   })
 })

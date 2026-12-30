@@ -1,4 +1,23 @@
 import type { KLineBar, TrendPoint } from '../types'
+import {
+  DEFAULT_EXPMA_COLORS,
+  DEFAULT_MA_COLORS,
+  MAX_MA_COUNT,
+  MIN_MA_COUNT,
+  nextSuggestedMaPeriod,
+  resolveExpmaColors,
+  resolveMaColors,
+} from './maPalette'
+
+export {
+  DEFAULT_EXPMA_COLORS,
+  DEFAULT_MA_COLORS,
+  MAX_MA_COUNT,
+  MIN_MA_COUNT,
+  nextSuggestedMaPeriod,
+  resolveExpmaColors,
+  resolveMaColors,
+}
 
 export interface MinuteMacd {
   dif: number
@@ -7,39 +26,41 @@ export interface MinuteMacd {
 }
 
 /**
- * 为日K线序列重算指定周期的移动平均线 (MA).
- * 默认周期为 [5, 10, 20].
+ * 为日K线序列重算任意数量（1~8 条）指定周期的移动平均线 (MA).
+ * 同步回填 `maValues` 以及历史兼容字段 `ma5` / `ma10` / `ma20`。
  */
 export function computeKLineMovingAverages(
   bars: KLineBar[],
-  periods: [number, number, number] = [5, 10, 20]
+  periods: ReadonlyArray<number> = [5, 10, 20]
 ): void {
-  const [p1, p2, p3] = periods
+  const activePeriods = (periods.length > 0 ? periods : [5, 10, 20])
+    .slice(0, MAX_MA_COUNT)
+    .map((p) => Math.max(1, Math.min(250, Math.round(p) || 5)))
   const n = bars.length
+  if (n === 0) return
+
+  const mCount = activePeriods.length
   for (let i = 0; i < n; i++) {
-    if (i + 1 >= p1) {
-      let sum = 0
-      for (let k = i - p1 + 1; k <= i; k++) sum += bars[k].close
-      bars[i].ma5 = Math.round((sum / p1) * 100) / 100
-    } else {
-      bars[i].ma5 = null
-    }
+    bars[i].maValues = new Array<number | null>(mCount).fill(null)
+  }
 
-    if (i + 1 >= p2) {
-      let sum = 0
-      for (let k = i - p2 + 1; k <= i; k++) sum += bars[k].close
-      bars[i].ma10 = Math.round((sum / p2) * 100) / 100
-    } else {
-      bars[i].ma10 = null
+  for (let m = 0; m < mCount; m++) {
+    const p = activePeriods[m]
+    let sum = 0
+    for (let i = 0; i < n; i++) {
+      sum += bars[i].close
+      if (i >= p) sum -= bars[i - p].close
+      if (i + 1 >= p) {
+        bars[i].maValues![m] = Math.round((sum / p) * 100) / 100
+      }
     }
+  }
 
-    if (i + 1 >= p3) {
-      let sum = 0
-      for (let k = i - p3 + 1; k <= i; k++) sum += bars[k].close
-      bars[i].ma20 = Math.round((sum / p3) * 100) / 100
-    } else {
-      bars[i].ma20 = null
-    }
+  for (let i = 0; i < n; i++) {
+    const vals = bars[i].maValues!
+    bars[i].ma5 = vals[0] ?? null
+    bars[i].ma10 = vals[1] ?? null
+    bars[i].ma20 = vals[2] ?? null
   }
 }
 
@@ -202,59 +223,57 @@ export function resolveIndicatorParams(
   item?: import('../types').WatchItem | null,
   global?: import('../types').IndicatorConfig | null
 ): {
-  ma: [number, number, number]
-  expma: [number, number]
+  ma: number[]
+  maColors: string[]
+  expma: number[]
+  expmaColors: string[]
   macd: [number, number, number]
   mainOverlay: import('../types').MainOverlayMode
 } {
   const presets = {
-    ultra_short: {
-      ma: [3, 5, 10] as [number, number, number],
-      expma: [5, 20] as [number, number],
-      macd: [6, 13, 5] as [number, number, number],
-    },
-    classic: {
-      ma: [5, 10, 20] as [number, number, number],
-      expma: [12, 50] as [number, number],
-      macd: [12, 26, 9] as [number, number, number],
-    },
-    swing: {
-      ma: [10, 30, 60] as [number, number, number],
-      expma: [12, 60] as [number, number],
-      macd: [19, 39, 9] as [number, number, number],
-    },
+    ultra_short: { ma: [3, 5, 10], expma: [5, 20], macd: [6, 13, 5] as [number, number, number] },
+    classic: { ma: [5, 10, 20], expma: [12, 50], macd: [12, 26, 9] as [number, number, number] },
+    swing: { ma: [10, 30, 60], expma: [12, 60], macd: [19, 39, 9] as [number, number, number] },
   }
   const effectiveGlobal = global ?? {
-    preset: 'classic' as const,
-    ma: [5, 10, 20] as [number, number, number],
-    expma: [12, 50] as [number, number],
-    macd: [12, 26, 9] as [number, number, number],
-    mainOverlay: 'ma' as const,
+    preset: 'classic' as const, ma: [5, 10, 20], expma: [12, 50],
+    macd: [12, 26, 9] as [number, number, number], mainOverlay: 'ma' as const,
   }
   const mainOverlay: import('../types').MainOverlayMode =
     effectiveGlobal.mainOverlay === 'expma' ? 'expma' : 'ma'
+  const withPreset = (p: (typeof presets)['classic']) => ({
+    ...p, maColors: resolveMaColors(p.ma.length), expmaColors: resolveExpmaColors(p.expma.length), mainOverlay,
+  })
   const mode = item?.indicatorMode ?? 'inherit'
 
-  if (mode === 'ultra_short') return { ...presets.ultra_short, mainOverlay }
-  if (mode === 'classic') return { ...presets.classic, mainOverlay }
-  if (mode === 'swing') return { ...presets.swing, mainOverlay }
+  if (mode === 'ultra_short') return withPreset(presets.ultra_short)
+  if (mode === 'classic') return withPreset(presets.classic)
+  if (mode === 'swing') return withPreset(presets.swing)
   if (mode === 'custom') {
+    const ma = (item?.customMa?.length ? item.customMa : (effectiveGlobal.ma?.length ? effectiveGlobal.ma : [5, 10, 20])).slice(0, MAX_MA_COUNT)
+    const expma = (item?.customExpma?.length ? item.customExpma : (effectiveGlobal.expma?.length ? effectiveGlobal.expma : [12, 50])).slice(0, MAX_MA_COUNT)
     return {
-      ma: item?.customMa ?? effectiveGlobal.ma ?? [5, 10, 20],
-      expma: item?.customExpma ?? effectiveGlobal.expma ?? [12, 50],
+      ma,
+      maColors: resolveMaColors(ma.length, item?.customMaColors?.length ? item.customMaColors : effectiveGlobal.maColors),
+      expma,
+      expmaColors: resolveExpmaColors(expma.length, item?.customExpmaColors?.length ? item.customExpmaColors : effectiveGlobal.expmaColors),
       macd: item?.customMacd ?? effectiveGlobal.macd ?? [12, 26, 9],
       mainOverlay,
     }
   }
-  if (effectiveGlobal.preset === 'ultra_short') return { ...presets.ultra_short, mainOverlay }
-  if (effectiveGlobal.preset === 'swing') return { ...presets.swing, mainOverlay }
+  if (effectiveGlobal.preset === 'ultra_short') return withPreset(presets.ultra_short)
+  if (effectiveGlobal.preset === 'swing') return withPreset(presets.swing)
   if (effectiveGlobal.preset === 'custom') {
+    const ma = (effectiveGlobal.ma?.length ? effectiveGlobal.ma : [5, 10, 20]).slice(0, MAX_MA_COUNT)
+    const expma = (effectiveGlobal.expma?.length ? effectiveGlobal.expma : [12, 50]).slice(0, MAX_MA_COUNT)
     return {
-      ma: effectiveGlobal.ma ?? [5, 10, 20],
-      expma: effectiveGlobal.expma ?? [12, 50],
+      ma,
+      maColors: resolveMaColors(ma.length, effectiveGlobal.maColors),
+      expma,
+      expmaColors: resolveExpmaColors(expma.length, effectiveGlobal.expmaColors),
       macd: effectiveGlobal.macd ?? [12, 26, 9],
       mainOverlay,
     }
   }
-  return { ...presets.classic, mainOverlay }
+  return withPreset(presets.classic)
 }

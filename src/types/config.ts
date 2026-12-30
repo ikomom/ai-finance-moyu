@@ -20,10 +20,12 @@ export type MainOverlayMode = 'ma' | 'expma'
 
 export interface IndicatorConfig {
   preset: IndicatorPreset
-  ma: [number, number, number]
+  ma: number[]
+  maColors?: string[]
   macd: [number, number, number]
   mainOverlay?: MainOverlayMode
-  expma?: [number, number]
+  expma?: number[]
+  expmaColors?: string[]
 }
 
 export const INDICATOR_PRESETS: Record<
@@ -77,8 +79,10 @@ export interface WatchItem {
   priceLines?: PriceLine[]
   /** Indicator mode override: 'inherit' | 'ultra_short' | 'classic' | 'swing' | 'custom' */
   indicatorMode?: StockIndicatorMode | null
-  customMa?: [number, number, number] | null
-  customExpma?: [number, number] | null
+  customMa?: number[] | null
+  customMaColors?: string[] | null
+  customExpma?: number[] | null
+  customExpmaColors?: string[] | null
   customMacd?: [number, number, number] | null
   /** Assigned group ID (e.g. 'default' or custom) */
   group?: string | null

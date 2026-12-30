@@ -144,6 +144,36 @@ describe('drawKline', () => {
     expect(rec.calls.length).toBeGreaterThan(20)
   })
 
+  it('paints both VOL and MACD stacked simultaneously and supports none mode', () => {
+    const recBoth = recordingCtx()
+    expect(() =>
+      drawKline({
+        canvas: fakeCanvas(recBoth),
+        props: { subchartMode: 'both' },
+        bars: bars(50),
+        quote,
+        hoveredIndex: 18,
+        visibleCount: 35,
+        offsetRight: 0,
+      })
+    ).not.toThrow()
+    expect(recBoth.calls.filter((c) => c === 'fillRect').length).toBeGreaterThan(60)
+
+    const recNone = recordingCtx()
+    expect(() =>
+      drawKline({
+        canvas: fakeCanvas(recNone),
+        props: { subchartMode: 'none' },
+        bars: bars(50),
+        quote,
+        hoveredIndex: 10,
+        visibleCount: 35,
+        offsetRight: 0,
+      })
+    ).not.toThrow()
+    expect(recNone.calls.length).toBeGreaterThan(20)
+  })
+
   it('draws the crosshair for a hovered bar', () => {
     const rec = recordingCtx()
     const canvas = fakeCanvas(rec)
@@ -214,5 +244,186 @@ describe('drawKline', () => {
     const prevUp: KLineBar = { date: '2026-11-18', open: 9.50, close: 10.00, high: 10.00, low: 9.50, volume: 500 }
     const limitUpBar: KLineBar = { date: '2026-11-19', open: 11.00, close: 11.00, high: 11.00, low: 11.00, volume: 100 }
     expect(isBarUp(limitUpBar, prevUp)).toBe(true)
+  })
+
+  it('paints thickened top purple cap on limit-up day and bottom green cap on limit-down day', () => {
+    const rects: Array<{ fillStyle: string; x: number; y: number; w: number; h: number }> = []
+    const target: Record<string, unknown> = {
+      canvas: undefined,
+      fillStyle: '',
+      measureText: () => ({ width: 10 }),
+      createLinearGradient: () => ({ addColorStop: () => {} }),
+      getImageData: () => ({ data: new Uint8ClampedArray(4) }),
+      fillRect(x: number, y: number, w: number, h: number) {
+        rects.push({ fillStyle: String(target.fillStyle), x, y, w, h })
+      },
+    }
+    const ctx = new Proxy(target, {
+      get(obj, prop: string) {
+        if (prop in obj) return obj[prop]
+        return () => undefined
+      },
+      set(obj, prop: string, val) {
+        obj[prop] = val
+        return true
+      },
+    })
+    const canvas = {
+      width: 0,
+      height: 0,
+      clientWidth: 420,
+      clientHeight: 240,
+      dataset: {} as Record<string, string>,
+      getBoundingClientRect: () => ({ width: 420, height: 240, top: 0, left: 0, right: 420, bottom: 240 }),
+      getContext: () => ctx,
+    } as unknown as HTMLCanvasElement
+
+    const limitBars: KLineBar[] = [
+      // Historical bar 0 far below today's quote.preClose (11.0): must NOT false-trigger limit_down
+      { date: '2026-12-24', open: 8.1, close: 8.2, high: 8.3, low: 8.0, volume: 1000 },
+      { date: '2026-12-25', open: 8.3, close: 8.6, high: 8.7, low: 8.2, volume: 1000 },
+      { date: '2026-12-26', open: 8.8, close: 9.46, high: 9.46, low: 8.75, volume: 2500 }, // +10% 涨停
+      { date: '2026-12-27', open: 9.2, close: 8.51, high: 9.25, low: 8.51, volume: 2100 }, // -10% 跌停
+    ]
+
+    drawKline({
+      canvas,
+      props: { subchartMode: 'vol', period: 'day' },
+      bars: limitBars,
+      quote,
+      hoveredIndex: null,
+      visibleCount: 20,
+      offsetRight: 0,
+    })
+
+    // Dark theme caps: #e879f9 (limit-up top) & #4ade80 (limit-down bottom), height 3px
+    const upCaps = rects.filter((r) => r.fillStyle === '#e879f9' && r.h === 3)
+    const downCaps = rects.filter((r) => r.fillStyle === '#4ade80' && r.h === 3)
+    expect(upCaps.length).toBe(1)
+    expect(downCaps.length).toBe(1)
+    // Limit-up cap sits near top of candle (smaller Y) than limit-down cap (larger Y)
+    expect(upCaps[0].y).toBeLessThan(downCaps[0].y)
+  })
+
+  it('draws arbitrary number of custom MAs using their custom stroke colors', () => {
+    const strokes: string[] = []
+    const target: Record<string, unknown> = {
+      canvas: undefined,
+      strokeStyle: '',
+      measureText: () => ({ width: 10 }),
+      createLinearGradient: () => ({ addColorStop: () => {} }),
+      getImageData: () => ({ data: new Uint8ClampedArray(4) }),
+      stroke() {
+        strokes.push(String(target.strokeStyle))
+      },
+    }
+    const ctx = new Proxy(target, {
+      get(obj, prop: string) {
+        if (prop in obj) return obj[prop]
+        return () => undefined
+      },
+      set(obj, prop: string, val) {
+        obj[prop] = val
+        return true
+      },
+    })
+    const canvas = {
+      width: 0,
+      height: 0,
+      clientWidth: 500,
+      clientHeight: 260,
+      dataset: {} as Record<string, string>,
+      getBoundingClientRect: () => ({ width: 500, height: 260, top: 0, left: 0, right: 500, bottom: 260 }),
+      getContext: () => ctx,
+    } as unknown as HTMLCanvasElement
+
+    const customBars = bars(25).map((b, i) => ({
+      ...b,
+      maValues: [10 + i * 0.05, 10 + i * 0.04, 10 + i * 0.03, 10 + i * 0.02, 10 + i * 0.01],
+    }))
+    const customColors = ['#ff1111', '#22ff22', '#3333ff', '#ff00ff', '#00ffff']
+
+    drawKline({
+      canvas,
+      props: {
+        subchartMode: 'vol',
+        maPeriods: [5, 10, 20, 30, 60],
+        maColors: customColors,
+      },
+      bars: customBars,
+      quote,
+      hoveredIndex: null,
+      visibleCount: 25,
+      offsetRight: 0,
+    })
+
+    for (const c of customColors) {
+      expect(strokes).toContain(c)
+    }
+  })
+
+  it('draws dynamic multi-line EXPMA curves with custom colors when overlayMode is expma', () => {
+    const strokes: string[] = []
+    const texts: string[] = []
+    const target: Record<string, unknown> = {
+      canvas: undefined,
+      strokeStyle: '',
+      fillStyle: '',
+      measureText: () => ({ width: 10 }),
+      createLinearGradient: () => ({ addColorStop: () => {} }),
+      getImageData: () => ({ data: new Uint8ClampedArray(4) }),
+      stroke() {
+        strokes.push(String(target.strokeStyle))
+      },
+      fillText(txt: string) {
+        texts.push(txt)
+      },
+    }
+    const ctx = new Proxy(target, {
+      get(obj, prop: string) {
+        if (prop in obj) return obj[prop]
+        return () => undefined
+      },
+      set(obj, prop: string, val) {
+        obj[prop] = val
+        return true
+      },
+    })
+    const canvas = {
+      width: 0,
+      height: 0,
+      clientWidth: 500,
+      clientHeight: 260,
+      dataset: {} as Record<string, string>,
+      getBoundingClientRect: () => ({ width: 500, height: 260, top: 0, left: 0, right: 500, bottom: 260 }),
+      getContext: () => ctx,
+    } as unknown as HTMLCanvasElement
+
+    const expBars = bars(20).map((b, i) => ({
+      ...b,
+      expmaValues: [10 + i * 0.06, 10 + i * 0.05, 10 + i * 0.04, 10 + i * 0.03],
+    }))
+    const customExpColors = ['#e11d48', '#2563eb', '#16a34a', '#9333ea']
+
+    drawKline({
+      canvas,
+      props: {
+        subchartMode: 'vol',
+        overlayMode: 'expma',
+        expmaPeriods: [5, 10, 20, 60],
+        expmaColors: customExpColors,
+      },
+      bars: expBars,
+      quote,
+      hoveredIndex: null,
+      visibleCount: 20,
+      offsetRight: 0,
+    })
+
+    for (const c of customExpColors) {
+      expect(strokes).toContain(c)
+    }
+    expect(texts.some((t) => t.startsWith('EXP5:'))).toBe(true)
+    expect(texts.some((t) => t.startsWith('EXP60:'))).toBe(true)
   })
 })

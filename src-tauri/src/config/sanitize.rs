@@ -3,8 +3,61 @@
 //! Split from `types.rs` to observe AGENTS.md §11 (<300 lines limit).
 
 use super::layout::Layout;
+use super::prefs::{DEFAULT_EXPMA_COLORS, DEFAULT_MA_COLORS, MAX_MA_COUNT};
 use super::types::{Config, CONFIG_SCHEMA_VERSION};
 use super::groups::{WatchGroup, ALL_GROUP_ID, DEFAULT_GROUP_ID, DEFAULT_GROUP_NAME, default_groups};
+
+fn is_valid_hex_color(s: &str) -> bool {
+    let b = s.as_bytes();
+    b.len() == 7 && b[0] == b'#' && b[1..].iter().all(|c| c.is_ascii_hexdigit())
+}
+
+fn sanitize_line_colors(colors: &mut Vec<String>, max_len: usize, palette: &[&str]) {
+    colors.truncate(max_len.min(MAX_MA_COUNT));
+    for (idx, c) in colors.iter_mut().enumerate() {
+        let trimmed = c.trim();
+        if is_valid_hex_color(trimmed) {
+            *c = trimmed.to_ascii_lowercase();
+        } else {
+            *c = palette[idx % palette.len()].to_string();
+        }
+    }
+}
+
+fn sanitize_period_list(periods: &mut Vec<u32>, fallback: &[u32]) {
+    if periods.is_empty() {
+        *periods = fallback.to_vec();
+    } else {
+        periods.truncate(MAX_MA_COUNT);
+        for v in periods {
+            *v = (*v).clamp(1, 250);
+        }
+    }
+}
+
+fn sanitize_opt_periods_and_colors(
+    periods: &mut Option<Vec<u32>>,
+    colors: &mut Option<Vec<String>>,
+    palette: &[&str],
+) {
+    if let Some(list) = periods {
+        if list.is_empty() {
+            *periods = None;
+        } else {
+            list.truncate(MAX_MA_COUNT);
+            for v in list {
+                *v = (*v).clamp(1, 250);
+            }
+        }
+    }
+    if let Some(cols) = colors {
+        let target_len = periods.as_ref().map(|m| m.len()).unwrap_or(MAX_MA_COUNT);
+        sanitize_line_colors(cols, target_len, palette);
+        if cols.is_empty() {
+            *colors = None;
+        }
+    }
+}
 
 impl Config {
     /// Clamp values a hand-edited file could have put out of range.
@@ -68,9 +121,12 @@ impl Config {
         ) {
             self.indicator_config.preset = "classic".into();
         }
-        for v in &mut self.indicator_config.ma {
-            *v = (*v).clamp(1, 250);
-        }
+        sanitize_period_list(&mut self.indicator_config.ma, &[5, 10, 20]);
+        let global_ma_len = self.indicator_config.ma.len();
+        sanitize_line_colors(&mut self.indicator_config.ma_colors, global_ma_len, &DEFAULT_MA_COLORS);
+        sanitize_period_list(&mut self.indicator_config.expma, &[12, 50]);
+        let global_expma_len = self.indicator_config.expma.len();
+        sanitize_line_colors(&mut self.indicator_config.expma_colors, global_expma_len, &DEFAULT_EXPMA_COLORS);
         for v in &mut self.indicator_config.macd {
             *v = (*v).clamp(1, 250);
         }
@@ -85,11 +141,8 @@ impl Config {
                     item.indicator_mode = None;
                 }
             }
-            if let Some(ma) = &mut item.custom_ma {
-                for v in ma {
-                    *v = (*v).clamp(1, 250);
-                }
-            }
+            sanitize_opt_periods_and_colors(&mut item.custom_ma, &mut item.custom_ma_colors, &DEFAULT_MA_COLORS);
+            sanitize_opt_periods_and_colors(&mut item.custom_expma, &mut item.custom_expma_colors, &DEFAULT_EXPMA_COLORS);
             if let Some(macd) = &mut item.custom_macd {
                 for v in macd {
                     *v = (*v).clamp(1, 250);

@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
-import type { BackupInfo, DayTrend, KlinePeriod, KLineData, MigrateResult, MultiDayTrend, StorageStats, Trend } from './types'
+import type { BackupInfo, DayTrend, KlinePeriod, KLineData, MigrateResult, MultiDayTrend, SearchResult, StorageStats, Trend } from './types'
 import type {
   CustomSeatMapping,
   MarketDragonTigerOverview,
@@ -34,10 +34,34 @@ export function setTrendTargets(targets: string[]): void {
 }
 
 /**
+ * Sync temporary Mini preview tab codes to backend so they receive live quotes & trends.
+ */
+export function setPreviewCodes(codes: string[]): void {
+  if (!inTauri()) return
+  void invoke('set_preview_codes', { codes }).catch(() => {})
+}
+
+/**
+ * Search A-share / index / ETF securities via backend search endpoint.
+ */
+export async function searchSecurities(query: string): Promise<SearchResult[]> {
+  if (!inTauri()) return []
+  try {
+    return (await invoke<SearchResult[]>('search_securities', { query })) ?? []
+  } catch (e) {
+    logToBackend(`searchSecurities failed for "${query}": ${e}`, 'WARN')
+    return []
+  }
+}
+
+/**
  * Request candlestick series from backend with optional period.
  */
 export async function fetchKLine(code: string, period?: KlinePeriod): Promise<KLineData | null> {
-  if (!inTauri()) return null
+  if (!inTauri()) {
+    const { demoKLine } = await import('./demo')
+    return demoKLine(code)
+  }
   try {
     return await invoke<KLineData>('get_kline', { code, period })
   } catch (e) {

@@ -71,6 +71,9 @@ pub struct Snapshot {
     pub positions: Vec<crate::portfolio::PortfolioPosition>,
     #[serde(default)]
     pub swing_signals: HashMap<String, crate::swing_engine::SwingSignal>,
+    /// Live quotes for temporary Mini preview tabs (not persisted in watchlist).
+    #[serde(default)]
+    pub preview_quotes: Vec<Quote>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -131,6 +134,8 @@ pub struct AppState {
     pub dock_state: Mutex<DockState>,
     /// Codes requested by active layout for intraday trend polling (on-demand loading).
     pub active_trend_targets: Mutex<Option<Vec<String>>>,
+    /// Temporary stock codes opened as preview tabs in Mini layout (in-memory only).
+    pub preview_codes: Mutex<Vec<String>>,
     pub market_fetcher: MarketFetcher,
     pub market_overview: Mutex<Option<MarketOverview>>,
     pub auction_tracker: Mutex<crate::auction_engine::AuctionTracker>,
@@ -200,6 +205,7 @@ impl AppState {
             move_gen: AtomicU64::new(0),
             dock_state: Mutex::new(DockState::default()),
             active_trend_targets: Mutex::new(None),
+            preview_codes: Mutex::new(Vec::new()),
             market_fetcher: MarketFetcher::default(),
             market_overview: Mutex::new(None),
             auction_tracker: Mutex::new(auction_tracker),
@@ -224,6 +230,11 @@ impl AppState {
         // the settings form to render its state.
         config.iwencai_api_key = None;
 
+        let preview_codes = self
+            .preview_codes
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
         let (pending_orders, trades, positions) = {
             let p = self.portfolio.lock().unwrap_or_else(|e| e.into_inner());
             (p.pending_orders.clone(), p.trades.clone(), p.positions.clone())
@@ -254,6 +265,12 @@ impl AppState {
             })
             .collect();
 
+        let preview_quotes: Vec<Quote> = preview_codes
+            .iter()
+            .filter(|code| !config.watchlist.iter().any(|w| w.code == **code))
+            .filter_map(|code| quotes.get(code).cloned())
+            .collect();
+
         Snapshot {
             config,
             quotes: ordered,
@@ -268,6 +285,7 @@ impl AppState {
             trades,
             positions,
             swing_signals,
+            preview_quotes,
         }
     }
 }

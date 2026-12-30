@@ -144,4 +144,84 @@ describe('FooterControls', () => {
     trendBtn.click()
     expect(onToggleView).toHaveBeenCalledWith('five_day')
   })
+
+  it('displays dynamic 2-to-5 day label and supports selecting day count from popover', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const onSelectTrendDays = vi.fn()
+
+    render(
+      () => (
+        <FooterControls
+          viewMode="five_day"
+          trendDays={3}
+          onToggleView={() => {}}
+          onSelectTrendDays={onSelectTrendDays}
+          klinePeriod="day"
+        />
+      ),
+      container
+    )
+
+    const trendBtn = container.querySelector('.mode-pill.trend-main-pill') as HTMLButtonElement
+    expect(trendBtn?.textContent?.trim()).toBe('3日')
+
+    const arrowBtn = container.querySelector('.mode-pill.trend-arrow-pill') as HTMLButtonElement
+    arrowBtn.click()
+    const items = Array.from(container.querySelectorAll('.trend-period-popover .period-item'))
+    expect(items.map((el) => el.textContent?.trim())).toEqual(['当日', '2日', '3日', '4日', '5日'])
+
+    ;(items[3] as HTMLButtonElement).click()
+    expect(onSelectTrendDays).toHaveBeenCalledWith(4)
+    container.remove()
+  })
+
+  it('highlights both VOL and MACD pills simultaneously in multi-select both mode and clears both in none mode', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const onToggleSubchart = vi.fn()
+
+    render(
+      () => (
+        <FooterControls
+          subchartMode="both"
+          onToggleSubchart={onToggleSubchart}
+          viewMode="trend"
+          onToggleView={() => {}}
+        />
+      ),
+      container
+    )
+
+    const pills = container.querySelectorAll('.subchart-multi-group .mode-pill')
+    expect(pills.length).toBe(2)
+    expect(pills[0].classList.contains('active')).toBe(true)
+    expect(pills[1].classList.contains('active')).toBe(true)
+    expect(pills[0].getAttribute('aria-pressed')).toBe('true')
+    expect(pills[1].getAttribute('aria-pressed')).toBe('true')
+
+    ;(pills[0] as HTMLButtonElement).click()
+    ;(pills[1] as HTMLButtonElement).click()
+    expect(onToggleSubchart).toHaveBeenNthCalledWith(1, 'vol')
+    expect(onToggleSubchart).toHaveBeenNthCalledWith(2, 'macd')
+    container.remove()
+
+    const noneBox = document.createElement('div')
+    document.body.appendChild(noneBox)
+    render(
+      () => (
+        <FooterControls
+          subchartMode="none"
+          onToggleSubchart={onToggleSubchart}
+          viewMode="trend"
+          onToggleView={() => {}}
+        />
+      ),
+      noneBox
+    )
+    const nonePills = noneBox.querySelectorAll('.subchart-multi-group .mode-pill')
+    expect(nonePills[0].classList.contains('active')).toBe(false)
+    expect(nonePills[1].classList.contains('active')).toBe(false)
+    noneBox.remove()
+  })
 })

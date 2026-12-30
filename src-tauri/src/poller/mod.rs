@@ -168,6 +168,7 @@ mod kdj_alerts;
 mod trends;
 
 pub use trends::poll_trends;
+pub(crate) use trends::update_trend_signals;
 
 #[cfg(test)]
 mod tests {

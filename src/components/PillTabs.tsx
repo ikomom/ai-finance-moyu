@@ -5,6 +5,8 @@ export interface PillTabItem {
   id: string | number
   label: string
   title?: string
+  preview?: boolean
+  onClose?: () => void
 }
 
 export interface PillTabsProps {
@@ -12,7 +14,9 @@ export interface PillTabsProps {
   selectedIndex: number
   onSelect: (index: number) => void
   onItemContextMenu?: (item: PillTabItem, index: number, event: MouseEvent) => void
+  onWheel?: (event: WheelEvent) => void
   prefix?: JSX.Element
+  suffix?: JSX.Element
   class?: string
 }
 
@@ -21,7 +25,7 @@ export interface PillTabsProps {
  */
 export function PillTabs(props: PillTabsProps) {
   let tabsContainerRef: HTMLDivElement | undefined
-  const tabRefs: (HTMLButtonElement | undefined)[] = []
+  const tabRefs: (HTMLElement | undefined)[] = []
 
   const scrollToActiveTab = (idx: number, smooth: boolean = true) => {
     if (!tabsContainerRef) return
@@ -54,7 +58,11 @@ export function PillTabs(props: PillTabsProps) {
   })
 
   return (
-    <div class={`mini-tabs-bar ${props.class ?? ''}`} data-tauri-drag-region>
+    <div
+      class={`mini-tabs-bar ${props.class ?? ''}`}
+      data-tauri-drag-region
+      onWheel={(e) => props.onWheel?.(e)}
+    >
       <Show when={props.prefix}>
         <div class="mini-tabs-prefix" data-tauri-drag-region="none">{props.prefix}</div>
       </Show>
@@ -65,26 +73,72 @@ export function PillTabs(props: PillTabsProps) {
       >
         <For each={props.items}>
           {(item, i) => (
-            <button
-              ref={(el) => (tabRefs[i()] = el)}
-              type="button"
-              class="mini-tab stock-tab"
-              classList={{ active: i() === props.selectedIndex }}
-              onClick={() => props.onSelect(i())}
-              onContextMenu={(e) => {
-                if (props.onItemContextMenu) {
-                  e.preventDefault()
-                  e.stopPropagation()
-                  props.onItemContextMenu(item, i(), e)
-                }
-              }}
-              title={item.title ?? item.label}
+            <Show
+              when={item.preview && item.onClose}
+              fallback={
+                <button
+                  ref={(el) => (tabRefs[i()] = el)}
+                  type="button"
+                  class="mini-tab stock-tab"
+                  classList={{ active: i() === props.selectedIndex }}
+                  onClick={() => props.onSelect(i())}
+                  onContextMenu={(e) => {
+                    if (props.onItemContextMenu) {
+                      e.preventDefault()
+                      e.stopPropagation()
+                      props.onItemContextMenu(item, i(), e)
+                    }
+                  }}
+                  title={item.title ?? item.label}
+                >
+                  {item.label}
+                </button>
+              }
             >
-              {item.label}
-            </button>
+              <div
+                ref={(el) => (tabRefs[i()] = el)}
+                role="button"
+                tabIndex={0}
+                class="mini-tab stock-tab preview-tab"
+                classList={{ active: i() === props.selectedIndex }}
+                data-tauri-drag-region="none"
+                onClick={() => props.onSelect(i())}
+                onAuxClick={(e) => {
+                  if (e.button === 1) {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    item.onClose?.()
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    props.onSelect(i())
+                  }
+                }}
+                title={item.title ?? `${item.label}（预览标签页，中键或点×关闭）`}
+              >
+                <span class="preview-tab-dot" aria-hidden="true" />
+                <span class="preview-tab-label">{item.label}</span>
+                <button
+                  type="button"
+                  class="preview-tab-close"
+                  title={`关闭「${item.label}」预览标签`}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    item.onClose?.()
+                  }}
+                >
+                  ×
+                </button>
+              </div>
+            </Show>
           )}
         </For>
       </div>
+      <Show when={props.suffix}>
+        <div class="mini-tabs-suffix" data-tauri-drag-region="none">{props.suffix}</div>
+      </Show>
     </div>
   )
 }

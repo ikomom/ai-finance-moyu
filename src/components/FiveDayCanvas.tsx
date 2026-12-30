@@ -5,12 +5,15 @@
 
 import { createEffect, createSignal, onCleanup, onMount } from 'solid-js'
 import { drawFiveDayTrend, type FiveDayHoverInfo } from '../chart/renderers/fiveDayRenderer'
+import type { SubchartMode } from '../hooks/useSubchartMode'
 import type { DayTrend, MultiDayTrend, TradeRecord } from '../types'
 
 export interface FiveDayCanvasProps {
   multiTrend: MultiDayTrend
   costPrice?: number | null
   trades?: TradeRecord[]
+  subchartMode?: SubchartMode
+  macdParams?: [number, number, number]
   onSelectDay?: (day: DayTrend) => void
   onHover?: (info: FiveDayHoverInfo | null) => void
 }
@@ -29,6 +32,8 @@ export function FiveDayCanvas(props: FiveDayCanvasProps) {
       multiTrend: props.multiTrend,
       costPrice: props.costPrice,
       trades: props.trades,
+      subchartMode: props.subchartMode,
+      macdParams: props.macdParams,
       hoverDayIndex: hoverDayIndex(),
       hoverSlot: hoverSlot(),
     })
@@ -61,8 +66,18 @@ export function FiveDayCanvas(props: FiveDayCanvasProps) {
     onCleanup(() => observer.disconnect())
   })
 
+  let prevDaysLen = 0
+
   createEffect(() => {
-    if (props.multiTrend) {
+    props.subchartMode
+    props.macdParams
+    const daysLen = props.multiTrend?.days?.length ?? 0
+    if (daysLen > 0) {
+      if (prevDaysLen !== 0 && prevDaysLen !== daysLen) {
+        setHoverDayIndex(null)
+        setHoverSlot(null)
+      }
+      prevDaysLen = daysLen
       draw()
     }
   })

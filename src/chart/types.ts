@@ -1,4 +1,5 @@
 import type { AuctionData, PriceLine, TradeRecord, Trend } from '../types'
+import type { SubchartMode } from '../hooks/useSubchartMode'
 
 export interface DrawOptions {
   trend: Trend | undefined
@@ -14,7 +15,7 @@ export interface DrawOptions {
   hoverSlot?: number | null
   orbHigh?: number | null
   orbLow?: number | null
-  subchartMode?: 'vol' | 'macd'
+  subchartMode?: SubchartMode
   macdParams?: [number, number, number]
   isGlobal?: boolean
   trades?: TradeRecord[]

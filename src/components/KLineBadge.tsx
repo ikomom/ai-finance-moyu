@@ -14,7 +14,7 @@ export interface KLineBadgeProps {
   snapshot?: Snapshot | null
   compact?: boolean
   showDetails?: boolean
-  expmaPeriods?: [number, number]
+  expmaPeriods?: number[]
 }
 
 export function KLineBadge(props: KLineBadgeProps) {
