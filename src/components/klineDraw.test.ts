@@ -144,6 +144,36 @@ describe('drawKline', () => {
     expect(rec.calls.length).toBeGreaterThan(20)
   })
 
+  it('paints both VOL and MACD stacked simultaneously and supports none mode', () => {
+    const recBoth = recordingCtx()
+    expect(() =>
+      drawKline({
+        canvas: fakeCanvas(recBoth),
+        props: { subchartMode: 'both' },
+        bars: bars(50),
+        quote,
+        hoveredIndex: 18,
+        visibleCount: 35,
+        offsetRight: 0,
+      })
+    ).not.toThrow()
+    expect(recBoth.calls.filter((c) => c === 'fillRect').length).toBeGreaterThan(60)
+
+    const recNone = recordingCtx()
+    expect(() =>
+      drawKline({
+        canvas: fakeCanvas(recNone),
+        props: { subchartMode: 'none' },
+        bars: bars(50),
+        quote,
+        hoveredIndex: 10,
+        visibleCount: 35,
+        offsetRight: 0,
+      })
+    ).not.toThrow()
+    expect(recNone.calls.length).toBeGreaterThan(20)
+  })
+
   it('draws the crosshair for a hovered bar', () => {
     const rec = recordingCtx()
     const canvas = fakeCanvas(rec)

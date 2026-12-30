@@ -1,6 +1,7 @@
 //! Candles, moving averages, timeline, legend and crosshair stages.
 
 import { COLOR_MA10, COLOR_MA5, diagnoseMacd, FONT } from '../chart'
+import { hasSubchart } from '../hooks/useSubchartMode'
 import { DOWN, fmtPrice, fmtVol, UP } from '../types'
 import { resolveExpmaColors, resolveMaColors } from '../utils/indicators'
 import { detectDailyLimitBar } from './klineLimit'
@@ -8,8 +9,9 @@ import { isBarUp, type KlinePaint } from './klinePaintTypes'
 import { paintKlineTradeMarkers } from './klineTradeMarkers'
 
 export function paintBarsAndOverlay(c: KlinePaint): void {
-  const { ctx, props, xOfIdx, yOfPrice, volT, volH, plotL, plotW, priceT, slice, allBars, startIdx, barW, chartTheme, hoveredIndex } = c
-  const subMode = props.subchartMode ?? 'vol'
+  const { ctx, props, xOfIdx, yOfPrice, volT, volH, macdT, macdH, bottomY, plotL, plotW, priceT, slice, allBars, startIdx, barW, chartTheme, hoveredIndex } = c
+  const hasVol = hasSubchart(props.subchartMode, 'vol')
+  const hasMacd = hasSubchart(props.subchartMode, 'macd')
 
     // 4. Candlesticks (+ Tonghuashun-style thickened limit-up top / limit-down bottom cap lines)
     const capH = 3
@@ -62,7 +64,7 @@ export function paintBarsAndOverlay(c: KlinePaint): void {
       }
     }
 
-    // 5. Moving Average Curves (dynamic 1..8 MA / EXPMA lines with custom colors)
+    // 5. Moving Average Curves (dynamic 1..8 MA lines with custom colors, or EXPMA)
     const drawSeries = (getter: (bar: (typeof slice)[number]) => number | null | undefined, strokeColor: string, lineWidth = 1.2) => {
       ctx.strokeStyle = strokeColor
       ctx.lineWidth = lineWidth
@@ -101,16 +103,8 @@ export function paintBarsAndOverlay(c: KlinePaint): void {
 
     // Trade markers (B / S / T)
     paintKlineTradeMarkers({
-      ctx,
-      slice,
-      trades: props.trades,
-      xOfIdx,
-      yOfPrice,
-      plotL,
-      plotW,
-      priceT,
-      priceH: c.priceH,
-      hoveredIndex: hoveredIndex(),
+      ctx, slice, trades: props.trades, xOfIdx, yOfPrice,
+      plotL, plotW, priceT, priceH: c.priceH, hoveredIndex: hoveredIndex(),
     })
 
     // 6. Timeline Labels (e.g. 3 date stamps at bottom)
@@ -127,7 +121,7 @@ export function paintBarsAndOverlay(c: KlinePaint): void {
         const x = xOfIdx(idx)
         // Format YYYY-MM-DD -> MM-DD
         const shortDate = bar.date.length >= 10 ? bar.date.slice(5) : bar.date
-        ctx.fillText(shortDate, x, volT + volH + 2)
+        ctx.fillText(shortDate, x, bottomY + 2)
       }
     }
 
@@ -180,14 +174,14 @@ export function paintBarsAndOverlay(c: KlinePaint): void {
       }
     }
 
-    // Render Subchart legend: VOL vs MACD
+    // Render Subchart legends (VOL and/or MACD independently)
     ctx.font = FONT
     ctx.textAlign = 'left'
     ctx.textBaseline = 'top'
-    let subLx = plotL + 2
-    const subLy = volT + 1
 
-    if (subMode === 'vol') {
+    if (hasVol && volH > 0) {
+      let subLx = plotL + 2
+      const subLy = volT + 1
       ctx.fillStyle = isBarUp(activeBar, prevActiveBar) ? UP : DOWN
       const vTxt = `VOL:${fmtVol(activeBar.volume)}`
       ctx.fillText(vTxt, subLx, subLy)
@@ -209,7 +203,11 @@ export function paintBarsAndOverlay(c: KlinePaint): void {
         const txt2 = `MA${p2}:${fmtVol(s2 / p2)}`
         ctx.fillText(txt2, subLx, subLy)
       }
-    } else {
+    }
+
+    if (hasMacd && macdH > 0) {
+      let subLx = plotL + 2
+      const subLy = macdT + 1
       if (activeBar.dif != null) {
         ctx.fillStyle = '#38bdf8'
         const txt = `DIF:${activeBar.dif.toFixed(2)}`
@@ -257,7 +255,7 @@ export function paintBarsAndOverlay(c: KlinePaint): void {
       // Vertical line across whole chart
       ctx.beginPath()
       ctx.moveTo(hx, priceT)
-      ctx.lineTo(hx, volT + volH)
+      ctx.lineTo(hx, bottomY)
       ctx.stroke()
 
       // Horizontal line through close price
@@ -281,11 +279,11 @@ export function paintBarsAndOverlay(c: KlinePaint): void {
 
       // Bottom date badge
       ctx.fillStyle = 'rgba(30, 41, 59, 0.9)'
-      ctx.fillRect(hx - 22, volT + volH + 1, 44, 12)
+      ctx.fillRect(hx - 22, bottomY + 1, 44, 12)
       ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)'
-      ctx.strokeRect(hx - 22, volT + volH + 1, 44, 12)
+      ctx.strokeRect(hx - 22, bottomY + 1, 44, 12)
       ctx.fillStyle = '#f3f4f6'
       ctx.textAlign = 'center'
-      ctx.fillText(hBar.date.slice(5), hx, volT + volH + 7)
+      ctx.fillText(hBar.date.slice(5), hx, bottomY + 7)
     }
 }

@@ -144,4 +144,53 @@ describe('FooterControls', () => {
     trendBtn.click()
     expect(onToggleView).toHaveBeenCalledWith('five_day')
   })
+
+  it('highlights both VOL and MACD pills simultaneously in multi-select both mode and clears both in none mode', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const onToggleSubchart = vi.fn()
+
+    render(
+      () => (
+        <FooterControls
+          subchartMode="both"
+          onToggleSubchart={onToggleSubchart}
+          viewMode="trend"
+          onToggleView={() => {}}
+        />
+      ),
+      container
+    )
+
+    const pills = container.querySelectorAll('.subchart-multi-group .mode-pill')
+    expect(pills.length).toBe(2)
+    expect(pills[0].classList.contains('active')).toBe(true)
+    expect(pills[1].classList.contains('active')).toBe(true)
+    expect(pills[0].getAttribute('aria-pressed')).toBe('true')
+    expect(pills[1].getAttribute('aria-pressed')).toBe('true')
+
+    ;(pills[0] as HTMLButtonElement).click()
+    ;(pills[1] as HTMLButtonElement).click()
+    expect(onToggleSubchart).toHaveBeenNthCalledWith(1, 'vol')
+    expect(onToggleSubchart).toHaveBeenNthCalledWith(2, 'macd')
+    container.remove()
+
+    const noneBox = document.createElement('div')
+    document.body.appendChild(noneBox)
+    render(
+      () => (
+        <FooterControls
+          subchartMode="none"
+          onToggleSubchart={onToggleSubchart}
+          viewMode="trend"
+          onToggleView={() => {}}
+        />
+      ),
+      noneBox
+    )
+    const nonePills = noneBox.querySelectorAll('.subchart-multi-group .mode-pill')
+    expect(nonePills[0].classList.contains('active')).toBe(false)
+    expect(nonePills[1].classList.contains('active')).toBe(false)
+    noneBox.remove()
+  })
 })

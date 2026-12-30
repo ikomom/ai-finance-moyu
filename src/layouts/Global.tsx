@@ -55,7 +55,7 @@ export function Global(props: { flash: boolean }) {
     } catch {}
   }
 
-  const { subchartMode, setSubchartMode: toggleSubchartMode } = useSubchartMode()
+  const { subchartMode, toggleSubchart } = useSubchartMode()
   const { overlayMode, toggleOverlayMode } = useMainOverlayMode(() => s()?.config?.indicatorConfig?.mainOverlay)
 
   // Hover states for Trend
@@ -189,20 +189,27 @@ export function Global(props: { flash: boolean }) {
   }
 
   const hoverExtra = () => {
+    const mode = subchartMode()
     if (activeMode() === 'kline') {
       const hk = hoveredKBar()
       const ex = hoveredKExtra()
       if (!hk) return null
-      if (subchartMode() === 'macd' && ex?.dif != null && ex?.macd != null) {
+      if (mode === 'macd' && ex?.dif != null && ex?.macd != null) {
         return `DIF ${ex.dif.toFixed(2)} · MACD ${ex.macd.toFixed(2)}`
+      }
+      if (mode === 'both' && ex?.dif != null && ex?.macd != null) {
+        return `量 ${fmtVol(hk.volume)} · DIF ${ex.dif.toFixed(2)} MACD ${ex.macd.toFixed(2)}`
       }
       return `量 ${fmtVol(hk.volume)}`
     }
     const hp = hoveredPoint()
     const hpe = hoveredPointExtra()
     if (!hp || !hpe) return null
-    if (subchartMode() === 'macd' && hpe.dif != null && hpe.macd != null) {
+    if (mode === 'macd' && hpe.dif != null && hpe.macd != null) {
       return `DIF ${hpe.dif.toFixed(2)} · MACD ${hpe.macd.toFixed(2)}`
+    }
+    if (mode === 'both' && hpe.dif != null && hpe.macd != null) {
+      return `${hpe.minVol > 0 ? `量 ${fmtVol(hpe.minVol)} · ` : ''}DIF ${hpe.dif.toFixed(2)} MACD ${hpe.macd.toFixed(2)}`
     }
     if (hpe.minVol > 0) {
       return `量 ${fmtVol(hpe.minVol)}`
@@ -232,7 +239,7 @@ export function Global(props: { flash: boolean }) {
     onReloadTrend: () => globalChart.reload(),
     onReloadKline: () => globalChart.reload(),
     onSelectMode: (m: 'trend' | 'kline') => setActiveMode(m),
-    onToggleSubchart: () => toggleSubchartMode(subchartMode() === 'macd' ? 'vol' : 'macd'),
+    onToggleSubchart: toggleSubchart,
     onHoverPoint: (p: TrendPoint | null, extra?: { minVol: number; dif?: number; dea?: number; macd?: number } | null) => {
       setHoveredPoint(p)
       setHoveredPointExtra(extra ?? null)

@@ -4,6 +4,7 @@
 //! (AGENTS.md §11). Pure derivation only — no rendering, no side effects.
 
 import type { Accessor } from 'solid-js'
+import type { SubchartMode } from '../hooks/useSubchartMode'
 import {
   fmtAmount,
   fmtHHMM,
@@ -28,7 +29,7 @@ export interface MiniDerivedArgs {
   item: Accessor<WatchItem | undefined>
   snapshot: Accessor<Snapshot>
   activeMode: Accessor<MiniMode>
-  subchartMode: Accessor<'vol' | 'macd'>
+  subchartMode: Accessor<SubchartMode>
   historyDrillDay?: Accessor<import('../types').DayTrend | null>
   hoveredPoint: Accessor<TrendPoint | null>
   hoveredPointExtra: Accessor<HoverExtra | null>
@@ -214,34 +215,38 @@ export function createMiniDerived(args: MiniDerivedArgs) {
     return timeStr
   }
 
+  const formatTrendHoverExtra = (hpe: HoverExtra | null): string | null => {
+    if (!hpe) return null
+    const mode = subchartMode()
+    const hasMacd = hpe.dif != null && hpe.macd != null
+    if (mode === 'macd' && hasMacd) {
+      return `DIF ${hpe.dif!.toFixed(2)} · MACD ${hpe.macd!.toFixed(2)}`
+    }
+    let text = hpe.minVol > 0 ? `量 ${fmtVol(hpe.minVol)}手` : ''
+    if (mode !== 'both' && hpe.amount && hpe.amount > 0) text += `${text ? ' · ' : ''}额 ${fmtAmount(hpe.amount)}`
+    if (mode === 'both' && hasMacd) {
+      text += `${text ? ' · ' : ''}DIF ${hpe.dif!.toFixed(2)} MACD ${hpe.macd!.toFixed(2)}`
+    }
+    if (hpe.tradeGroup) {
+      const tg = hpe.tradeGroup
+      const verb = tg.type === 'B' ? '买' : tg.type === 'S' ? '卖' : '做T'
+      text += ` · ${verb} ${tg.trades.length}笔 (${tg.totalShares}股)`
+    }
+    return text || null
+  }
+
   const hoverExtra = () => {
-    const drill = historyDrillDay?.()
-    if (drill) {
-      const hpe = hoveredPointExtra()
-      if (hpe) {
-        if (subchartMode() === 'macd' && hpe.dif != null && hpe.macd != null) {
-          return `DIF ${hpe.dif.toFixed(2)} · MACD ${hpe.macd.toFixed(2)}`
-        }
-        let text = ''
-        if (hpe.minVol > 0) {
-          text = `量 ${fmtVol(hpe.minVol)}手`
-          if (hpe.amount && hpe.amount > 0) text += ` · 额 ${fmtAmount(hpe.amount)}`
-        }
-        if (hpe.tradeGroup) {
-          const verb = hpe.tradeGroup.type === 'B' ? '买' : hpe.tradeGroup.type === 'S' ? '卖' : '做T'
-          text += ` · ${verb} ${hpe.tradeGroup.trades.length}笔 (${hpe.tradeGroup.totalShares}股)`
-        }
-        if (text) return text
-      }
-      return null
+    if (historyDrillDay?.()) {
+      return formatTrendHoverExtra(hoveredPointExtra())
     }
     if (activeMode() === 'kline') {
       const hk = hoveredKBar()
       const ex = hoveredKExtra()
       if (!hk) return null
-      if (subchartMode() === 'macd' && ex && ex.dif != null && ex.macd != null) {
-        return `DIF ${ex.dif.toFixed(2)} · MACD ${ex.macd.toFixed(2)}`
-      }
+      const mode = subchartMode()
+      const hasMacd = ex != null && ex.dif != null && ex.macd != null
+      if (mode === 'macd' && hasMacd) return `DIF ${ex.dif!.toFixed(2)} · MACD ${ex.macd!.toFixed(2)}`
+      if (mode === 'both' && hasMacd) return `量 ${fmtVol(hk.volume)}手 · DIF ${ex.dif!.toFixed(2)} MACD ${ex.macd!.toFixed(2)}`
       return `量 ${fmtVol(hk.volume)}手`
     }
 
@@ -267,21 +272,7 @@ export function createMiniDerived(args: MiniDerivedArgs) {
       }
     }
 
-    const hpe = hoveredPointExtra()
-    if (hpe) {
-      if (subchartMode() === 'macd' && hpe.dif != null && hpe.macd != null) {
-        return `DIF ${hpe.dif.toFixed(2)} · MACD ${hpe.macd.toFixed(2)}`
-      }
-      let text = hpe.minVol > 0 ? `量 ${fmtVol(hpe.minVol)}手` : ''
-      if (hpe.amount && hpe.amount > 0) text += `${text ? ' · ' : ''}额 ${fmtAmount(hpe.amount)}`
-      if (hpe.tradeGroup) {
-        const tg = hpe.tradeGroup
-        const verb = tg.type === 'B' ? '买' : tg.type === 'S' ? '卖' : '做T'
-        text += ` · ${verb} ${tg.trades.length}笔 (${tg.totalShares}股)`
-      }
-      if (text) return text
-    }
-    return null
+    return formatTrendHoverExtra(hoveredPointExtra())
   }
 
   return { cost, shares, pnl, clearedPnl, trend, auction, stats, activePrice, activePct, hoverTime, hoverExtra }

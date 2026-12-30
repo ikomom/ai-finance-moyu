@@ -64,7 +64,7 @@ export function Mini(props: { flash: boolean }) {
   const [multiTrendCache, setMultiTrendCache] = createSignal<Record<string, MultiDayTrend | null>>({})
   const [multiTrendLoading, setMultiTrendLoading] = createSignal(false)
   const [diskDatesCache, setDiskDatesCache] = createSignal<Record<string, string[]>>({})
-  const { subchartMode, setSubchartMode: toggleSubchartMode } = useSubchartMode()
+  const { subchartMode, toggleSubchart } = useSubchartMode()
   const { overlayMode, toggleOverlayMode } = useMainOverlayMode(() => s()?.config?.indicatorConfig?.mainOverlay)
 
   const handleSelectPeriod = (p: KlinePeriod) => {
@@ -241,7 +241,7 @@ export function Mini(props: { flash: boolean }) {
             subchartMode={subchartMode}
             overlayMode={overlayMode}
             onToggleOverlayMode={toggleOverlayMode}
-            onToggleSubchart={() => toggleSubchartMode(subchartMode() === 'macd' ? 'vol' : 'macd')}
+            onToggleSubchart={toggleSubchart}
             onSelectMode={(m) => {
               drill.clearHistoryDrill()
               if (m === 'five_day' || m === 'trend') {

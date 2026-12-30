@@ -25,6 +25,9 @@ export interface PlotGeometry {
   priceH: number
   volT: number
   volH: number
+  macdT?: number
+  macdH?: number
+  totalH?: number
 }
 
 export function computeMaxDev(
@@ -44,7 +47,8 @@ export function drawGrid(
 ): void {
   const totalSlots = isGlobal ? SLOTS : (useFullSpectrum ? FULL_SLOTS : SLOTS)
   const xOf = (slot: number) => geo.plotL + (slot / totalSlots) * geo.plotW
-  const fullPlotH = geo.priceH + (geo.volT - (geo.plotT + geo.priceH)) + geo.volH
+  const fullPlotH = geo.totalH ?? (geo.priceH + (geo.volT - (geo.plotT + geo.priceH)) + geo.volH)
+  const plotBottom = geo.plotT + fullPlotH
 
   // Phase shading for A-shares
   if (!isGlobal) {
@@ -86,11 +90,19 @@ export function drawGrid(
     ctx.stroke()
   }
 
-  // Volume subchart top separator
-  ctx.beginPath()
-  ctx.moveTo(geo.plotL, Math.round(geo.volT) - 0.5)
-  ctx.lineTo(geo.plotL + geo.plotW, Math.round(geo.volT) - 0.5)
-  ctx.stroke()
+  // Subchart top separators (supports VOL, MACD, both stacked, or none)
+  if (geo.volH > 0) {
+    ctx.beginPath()
+    ctx.moveTo(geo.plotL, Math.round(geo.volT) - 0.5)
+    ctx.lineTo(geo.plotL + geo.plotW, Math.round(geo.volT) - 0.5)
+    ctx.stroke()
+  }
+  if (geo.macdH && geo.macdH > 0 && geo.macdT != null) {
+    ctx.beginPath()
+    ctx.moveTo(geo.plotL, Math.round(geo.macdT) - 0.5)
+    ctx.lineTo(geo.plotL + geo.plotW, Math.round(geo.macdT) - 0.5)
+    ctx.stroke()
+  }
 
   // Vertical time grid lines
   if (isGlobal || !useFullSpectrum) {
@@ -99,7 +111,7 @@ export function drawGrid(
       const x = Math.round(geo.plotL + (slot / SLOTS) * geo.plotW) + 0.5
       ctx.beginPath()
       ctx.moveTo(x, geo.plotT)
-      ctx.lineTo(x, geo.volT + geo.volH)
+      ctx.lineTo(x, plotBottom)
       ctx.stroke()
     }
     // 14:57 demarcation line in standard mode
@@ -110,7 +122,7 @@ export function drawGrid(
       const x237 = Math.round(xOf(237)) + 0.5
       ctx.beginPath()
       ctx.moveTo(x237, geo.plotT)
-      ctx.lineTo(x237, geo.volT + geo.volH)
+      ctx.lineTo(x237, plotBottom)
       ctx.stroke()
       ctx.restore()
     }
@@ -120,7 +132,7 @@ export function drawGrid(
       const x = Math.round(xOf(slot)) + 0.5
       ctx.beginPath()
       ctx.moveTo(x, geo.plotT)
-      ctx.lineTo(x, geo.volT + geo.volH)
+      ctx.lineTo(x, plotBottom)
       ctx.stroke()
     }
 
@@ -132,7 +144,7 @@ export function drawGrid(
       const x = Math.round(xOf(slot)) + 0.5
       ctx.beginPath()
       ctx.moveTo(x, geo.plotT)
-      ctx.lineTo(x, geo.volT + geo.volH)
+      ctx.lineTo(x, plotBottom)
       ctx.stroke()
     }
     ctx.restore()
@@ -151,9 +163,10 @@ export function drawPriceAxis(
   ctx.fillStyle = theme.axisText
   const fmtP = (v: number) => (preClose >= 1000 ? v.toFixed(1) : v.toFixed(2))
   const step = maxDev / 2
+  const idxStep = geo.priceH < 44 ? 2 : 1
 
   ctx.textAlign = 'right'
-  for (let i = -2; i <= 2; i++) {
+  for (let i = -2; i <= 2; i += idxStep) {
     const price = preClose + i * step
     const y = yOf(price)
     if (y < geo.plotT - 1 || y > geo.plotT + geo.priceH + 1) continue
@@ -162,7 +175,7 @@ export function drawPriceAxis(
 
   ctx.textAlign = 'left'
   if (preClose > 0) {
-    for (let i = -2; i <= 2; i++) {
+    for (let i = -2; i <= 2; i += idxStep) {
       const pct = ((i * step) / preClose) * 100
       const y = yOf(preClose + i * step)
       if (y < geo.plotT - 1 || y > geo.plotT + geo.priceH + 1) continue
@@ -207,6 +220,7 @@ export function drawTimeAxis(
             [SLOTS, '15:00'],
           ]
 
+  const bottomY = geo.plotT + (geo.totalH ?? (geo.priceH + (geo.volT - (geo.plotT + geo.priceH)) + geo.volH))
   for (const [slot, label] of timeLabels) {
     let x = xOf(slot)
     if (slot === 0) {
@@ -218,7 +232,7 @@ export function drawTimeAxis(
     } else {
       ctx.textAlign = 'center'
     }
-    ctx.fillText(label, x, geo.volT + geo.volH + 7)
+    ctx.fillText(label, x, bottomY + 7)
   }
 }
 

@@ -5,6 +5,7 @@
 //! layout state of its own.
 
 import { Show, type Accessor } from 'solid-js'
+import type { SubchartIndicator, SubchartMode } from '../hooks/useSubchartMode'
 
 import { Chart } from '../components/Chart'
 import { FooterControls } from '../components/FooterControls'
@@ -13,7 +14,8 @@ import { KlineCanvas } from '../components/KlineCanvas'
 import { StatusLine } from '../components/StatusLine'
 import { StockHeader } from '../components/StockHeader'
 import { getGlobalMarketStatus } from '../utils/globalMarket'
-import { resolveIndicatorParams, type KLineBar, type KLineData, type KlinePeriod, type MarketIndex, type Quote, type Snapshot, type Trend, type TrendPoint } from '../types'
+import { resolveIndicatorParams } from '../utils/indicators'
+import type { KLineBar, KLineData, KlinePeriod, MarketIndex, Quote, Snapshot, Trend, TrendPoint } from '../types'
 
 export interface GlobalHover {
   point: Accessor<TrendPoint | null>
@@ -56,7 +58,7 @@ export interface GlobalDetailProps {
   kline: Accessor<KLineData | undefined>
   preClose: Accessor<number>
   loading: Accessor<boolean>
-  subchartMode: Accessor<'vol' | 'macd'>
+  subchartMode: Accessor<SubchartMode>
   overlayMode?: Accessor<'ma' | 'expma'>
   onToggleOverlayMode?: () => void
   klinePeriod: Accessor<KlinePeriod>
@@ -64,7 +66,7 @@ export interface GlobalDetailProps {
   onReloadTrend: () => void
   onReloadKline: () => void
   onSelectMode: (mode: 'trend' | 'kline') => void
-  onToggleSubchart: () => void
+  onToggleSubchart: (indicator: SubchartIndicator) => void
   onHoverPoint: (p: TrendPoint | null, extra?: { minVol: number; dif?: number; dea?: number; macd?: number } | null) => void
   onHoverBar: (bar: KLineBar | null, extra?: GlobalHover['kbarExtra'] extends Accessor<infer T> ? T : never) => void
 }
@@ -200,7 +202,7 @@ export function GlobalDetail(props: GlobalDetailProps) {
                 <StatusLine status={props.snapshot().status} />
                 <FooterControls
                   subchartMode={subchartMode()}
-                  onToggleSubchart={() => props.onToggleSubchart()}
+                  onToggleSubchart={(ind) => props.onToggleSubchart(ind)}
                   viewMode={activeMode()}
                   onToggleView={(m) => {
                     if (m === 'trend' || m === 'kline') props.onSelectMode(m)

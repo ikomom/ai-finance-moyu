@@ -1,5 +1,5 @@
 import { For, Show, createSignal, onCleanup, onMount } from 'solid-js'
-import type { SubchartMode } from '../hooks/useSubchartMode'
+import { hasSubchart, type SubchartIndicator, type SubchartMode } from '../hooks/useSubchartMode'
 import { useBackInterceptor } from '../services/backInterceptor'
 import type { KlinePeriod } from '../types'
 import './FooterControls.css'
@@ -17,7 +17,7 @@ export const KLINE_PERIODS: { id: KlinePeriod; label: string }[] = [
 
 export interface FooterControlsProps {
   subchartMode?: SubchartMode
-  onToggleSubchart?: (mode: SubchartMode) => void
+  onToggleSubchart?: (indicator: SubchartIndicator) => void
   viewMode?: ViewMode
   onToggleView?: (mode: ViewMode) => void
   showSubchart?: boolean
@@ -85,24 +85,26 @@ export function FooterControls(props: FooterControlsProps) {
 
   return (
     <div class="mini-footer-actions">
-      {/* 副图切换胶囊: 量 / MACD */}
-      <Show when={showSubchart() && props.subchartMode && props.onToggleSubchart}>
-        <div class="mode-pill-group">
+      {/* 副图多选胶囊: 量 / MACD（可单独开启、同时叠加或全部隐藏） */}
+      <Show when={showSubchart() && props.subchartMode != null && props.onToggleSubchart}>
+        <div class="mode-pill-group subchart-multi-group" role="group" aria-label="副图指标多选">
           <button
             type="button"
             class="mode-pill"
-            classList={{ active: props.subchartMode === 'vol' }}
+            classList={{ active: hasSubchart(props.subchartMode, 'vol') }}
+            aria-pressed={hasSubchart(props.subchartMode, 'vol')}
             onClick={() => props.onToggleSubchart!('vol')}
-            title="切换副图：成交量 (VOL)"
+            title="切换显示/隐藏成交量 (VOL)，支持与 MACD 同时勾选叠加"
           >
             量
           </button>
           <button
             type="button"
             class="mode-pill"
-            classList={{ active: props.subchartMode === 'macd' }}
+            classList={{ active: hasSubchart(props.subchartMode, 'macd') }}
+            aria-pressed={hasSubchart(props.subchartMode, 'macd')}
             onClick={() => props.onToggleSubchart!('macd')}
-            title="切换副图：MACD指标"
+            title="切换显示/隐藏 MACD 指标，支持与成交量同时勾选叠加"
           >
             MACD
           </button>

@@ -1,4 +1,4 @@
-import { COLOR_DEA, COLOR_DIF, DOWN, FONT, UP } from '../theme'
+import { COLOR_DEA, COLOR_DIF, DOWN, FONT, getChartTheme, UP } from '../theme'
 import type { MacdDiagnosis } from '../types'
 
 /**
@@ -73,12 +73,14 @@ export function drawMacdSubchart(opts: DrawMacdSubchartOptions): void {
   const midM = (maxM + minM) / 2
   const macdMin = midM - spanM / 2
   const macdMax = midM + spanM / 2
-  const yOfMacd = (v: number) => volT + volH - ((v - macdMin) / (macdMax - macdMin)) * subPlotH
+  const legendPad = volH >= 24 ? 10 : 2
+  const drawH = Math.max(8, Math.min(subPlotH, volH - legendPad - 1))
+  const yOfMacd = (v: number) => volT + volH - 1 - ((v - macdMin) / (macdMax - macdMin)) * drawH
   const zeroY = Math.round(yOfMacd(0)) + 0.5
 
-  // Zero-axis dashed baseline
+  // Zero-axis dashed baseline (theme-adaptive for dark & light modes)
   ctx.save()
-  ctx.strokeStyle = 'rgba(255, 255, 255, 0.16)'
+  ctx.strokeStyle = getChartTheme().grid
   ctx.setLineDash([2, 2])
   ctx.beginPath()
   ctx.moveTo(plotL, zeroY)

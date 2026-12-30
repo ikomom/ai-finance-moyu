@@ -20,6 +20,7 @@ import { StatusLine } from '../components/StatusLine'
 import { StockHeader } from '../components/StockHeader'
 import { StockBadge } from '../components/StockBadge'
 import { resolveTapeDisplay } from '../components/tape/historicalTape'
+import type { SubchartIndicator, SubchartMode } from '../hooks/useSubchartMode'
 import {
   fmtMoney,
   fmtPct,
@@ -70,9 +71,9 @@ export interface MiniHoverState {
 export interface MiniBodyProps {
   quote: Accessor<Quote>; item: Accessor<WatchItem | undefined>; snapshot: Accessor<Snapshot>
   activeMode: Accessor<MiniMode>; isIndex: Accessor<boolean>; kline: Accessor<KLineData | null | undefined>
-  indicatorParams: Accessor<MiniIndicatorParams>; subchartMode: Accessor<'vol' | 'macd'>
+  indicatorParams: Accessor<MiniIndicatorParams>; subchartMode: Accessor<SubchartMode>
   overlayMode?: Accessor<'ma' | 'expma'>; onToggleOverlayMode?: () => void
-  onToggleSubchart: () => void; onSelectMode: (mode: MiniMode) => void
+  onToggleSubchart: (indicator: SubchartIndicator) => void; onSelectMode: (mode: MiniMode) => void
   klinePeriod?: Accessor<KlinePeriod>; onSelectPeriod?: (period: KlinePeriod) => void
   multiDayTrend?: Accessor<MultiDayTrend | null | undefined>; historyDrillDay?: Accessor<DayTrend | null>
   drillOrigin?: Accessor<'five_day' | 'kline'>; hasPrevHistoryDay?: Accessor<boolean>; hasNextHistoryDay?: Accessor<boolean>
@@ -232,12 +233,14 @@ export function MiniBody(props: MiniBodyProps) {
                       multiTrend={mt()}
                       costPrice={cost()}
                       trades={currentTrades()}
+                      subchartMode={subchartMode()}
+                      macdParams={indicatorParams().macd}
                       onSelectDay={(d) => props.onSelectDay?.(d, 'five_day')}
                       onHover={(info) => {
                         if (!info) { setHoveredPoint(null); setHoveredPointExtra(null) }
                         else {
                           setHoveredPoint({ time: info.timeNum, price: info.price, avgPrice: info.avgPrice, cumVolume: info.volume, cumAmount: info.amount })
-                          setHoveredPointExtra({ minVol: info.volume, amount: info.amount, date: info.day.date, preClose: info.day.preClose, tradeGroup: info.matchedTrade })
+                          setHoveredPointExtra({ minVol: info.volume, amount: info.amount, dif: info.dif, dea: info.dea, macd: info.macd, date: info.day.date, preClose: info.day.preClose, tradeGroup: info.matchedTrade })
                         }
                       }}
                     />
