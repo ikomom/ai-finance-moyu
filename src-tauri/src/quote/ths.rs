@@ -182,6 +182,32 @@ fn parse_index_trend_inner(
     ))
 }
 
+/// Detect a frozen yellow leading line whose last 10 points are completely flat
+/// while the white index price is still actively moving.
+pub(crate) fn has_frozen_lead_tail(trend: &Trend) -> bool {
+    if trend.points.len() < 15 || trend.pre_close <= 0.0 {
+        return false;
+    }
+    let tail = &trend.points[trend.points.len() - 10..];
+    let (mut min_avg, mut max_avg) = (f64::INFINITY, f64::NEG_INFINITY);
+    let (mut min_px, mut max_px) = (f64::INFINITY, f64::NEG_INFINITY);
+    for p in tail {
+        if p.avg_price < min_avg {
+            min_avg = p.avg_price;
+        }
+        if p.avg_price > max_avg {
+            max_avg = p.avg_price;
+        }
+        if p.price < min_px {
+            min_px = p.price;
+        }
+        if p.price > max_px {
+            max_px = p.price;
+        }
+    }
+    (max_avg - min_avg).abs() < 1e-6 && (max_px - min_px) > trend.pre_close * 0.0005
+}
+
 /// Fetch and validate THS intraday index trend across redundant shards (`v6/hs`, `v6/zs`, `v4/zs`).
 pub async fn fetch_index_trend_for_quote(
     client: &reqwest::Client,
@@ -194,6 +220,7 @@ pub async fn fetch_index_trend_for_quote(
         return None;
     }
     let now = crate::market::beijing_now();
+    let mut frozen_fallback: Option<Trend> = None;
     for (ths_code, url) in candidates {
         let Ok(resp) = client
             .get(&url)
@@ -218,11 +245,19 @@ pub async fn fetch_index_trend_for_quote(
             quote_date,
             now,
         ) {
-            Ok(trend) => return Some(trend),
+            Ok(trend) => {
+                if !has_frozen_lead_tail(&trend) {
+                    return Some(trend);
+                }
+                log::debug!(target: "NET", "THS 分时黄线疑似冻结，尝试备用分片 ({code} @ {url})");
+                if frozen_fallback.is_none() {
+                    frozen_fallback = Some(trend);
+                }
+            }
             Err(e) => {
                 log::debug!(target: "NET", "THS 候选分时淘汰 ({code} @ {url}): {e}");
             }
         }
     }
-    None
+    frozen_fallback
 }

@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 use crate::config::AnomalyAlertConfig;
@@ -22,6 +22,8 @@ pub struct CrossingTracker {
     prev_pcts: HashMap<String, f64>,
     prev_prices: HashMap<String, f64>,
     milestone_zones: HashMap<String, super::milestone::MilestoneZone>,
+    /// Deduplication keys for KDJ cross alerts: `{code}:kdj:{period}:{bar_date}:{golden|death}`.
+    kdj_fired: HashSet<String>,
 }
 
 impl Default for CrossingTracker {
@@ -52,6 +54,7 @@ impl CrossingTracker {
             prev_pcts: HashMap::new(),
             prev_prices: HashMap::new(),
             milestone_zones: HashMap::new(),
+            kdj_fired: HashSet::new(),
         }
     }
 
@@ -320,6 +323,28 @@ impl CrossingTracker {
         })
     }
 
+    /// Evaluate a K-line series for KDJ low golden cross / high death cross.
+    pub fn update_kdj_cross(
+        &mut self,
+        quote: &Quote,
+        period: &str,
+        bars: &[crate::quote::KLineBar],
+        anomaly_cfg: &AnomalyAlertConfig,
+    ) -> Option<CrossingEvent> {
+        if !anomaly_cfg.kdj_cross || quote.price <= 0.0 {
+            return None;
+        }
+        let kdj_fired = &mut self.kdj_fired;
+        super::kdj_cross::evaluate_kdj_cross_with_thresholds(
+            quote,
+            period,
+            bars,
+            anomaly_cfg.kdj_low_d,
+            anomaly_cfg.kdj_high_d,
+            |key| kdj_fired.insert(key),
+        )
+    }
+
     /// Check whether a desktop system notification is allowed for this security.
     /// Rate-limited to at most 1 desktop notification per security per 60 seconds.
     pub fn allow_desktop_notification(&mut self, code: &str, now: Instant) -> bool {
@@ -341,6 +366,7 @@ impl CrossingTracker {
         self.intraday_states.clear();
         self.desktop_notif_fired.clear();
         self.milestone_zones.clear();
+        self.kdj_fired.clear();
         self.last_fired.retain(|k, _| {
             !k.contains(":broken_")
                 && !k.contains(":vol_burst")
@@ -373,6 +399,11 @@ impl CrossingTracker {
                 .unwrap_or(false)
         });
         self.last_fired.retain(|k, _| {
+            k.split_once(':')
+                .map(|(code, _)| keep.iter().any(|c| c == code))
+                .unwrap_or(false)
+        });
+        self.kdj_fired.retain(|k| {
             k.split_once(':')
                 .map(|(code, _)| keep.iter().any(|c| c == code))
                 .unwrap_or(false)

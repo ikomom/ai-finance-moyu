@@ -154,6 +154,84 @@ select option {
   transform: translateX(16px);
 }
 
+.kdj-period-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-left: 46px;
+  margin-top: -2px;
+}
+
+.kdj-period-label {
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.kdj-period-pill {
+  padding: 2px 9px;
+  font-size: 11.5px;
+  line-height: 1.5;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease, background-color 0.15s ease;
+}
+
+.kdj-period-pill:hover {
+  border-color: var(--color-accent);
+  color: var(--fg);
+}
+
+.kdj-period-pill.active {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--bg);
+  font-weight: 600;
+}
+
+.kdj-period-hint {
+  font-size: 11px;
+  color: var(--muted);
+  margin-left: 4px;
+}
+
+.kdj-threshold-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-left: 46px;
+  margin-top: 2px;
+}
+
+.kdj-threshold-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+.kdj-threshold-input {
+  width: 52px;
+  padding: 2px 6px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--fg);
+  text-align: center;
+}
+
+.kdj-threshold-input:focus {
+  outline: none;
+  border-color: var(--color-accent);
+}
+
 .check {
   display: flex;
   align-items: center;

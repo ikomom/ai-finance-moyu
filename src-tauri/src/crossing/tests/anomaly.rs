@@ -19,12 +19,14 @@
         let q1 = mock_quote("sh600000", 10.20, 2.0, 1200.0);
         let evs = t.update_quote_at(&s, &q1, &cfg, t0 + Duration::from_secs(10));
         let surge_ev = evs.iter().find(|e| matches!(e, CrossingEvent::RapidChange { is_surge: true, .. })).unwrap();
-        assert!(surge_ev.message("浦发银行").contains("现价 10.20 (+2.00%)"));
+        assert!(surge_ev.message("浦发银行").contains("短线急拉"));
+        assert!(surge_ev.message("浦发银行").contains("现价 10.20 (今日 +2.00%)"));
 
         let q2 = mock_quote("sh600000", 9.99, -0.1, 1500.0);
         let evs2 = t.update_quote_at(&s, &q2, &cfg, t0 + Duration::from_secs(30));
         let drop_ev = evs2.iter().find(|e| matches!(e, CrossingEvent::RapidChange { is_surge: false, .. })).unwrap();
-        assert!(drop_ev.message("浦发银行").contains("现价 9.99 (-0.10%)"));
+        assert!(drop_ev.message("浦发银行").contains("短线急跌"));
+        assert!(drop_ev.message("浦发银行").contains("现价 9.99 (今日 -0.10%)"));
     }
 
     #[test]
@@ -252,8 +254,8 @@
             panic!("Event was not VolumeBurst");
         }
         let msg_up = burst_up.message("测试股票");
-        assert!(msg_up.contains("💥 盘口主买扫盘！放量推升 +1.00%"), "Actual msg: {msg_up}");
-        assert!(msg_up.contains("现价 10.10 (+1.00%)"), "Actual msg: {msg_up}");
+        assert!(msg_up.contains("💥 盘口主买扫盘！短线放量推升 +1.00%"), "Actual msg: {msg_up}");
+        assert!(msg_up.contains("现价 10.10 (今日 +1.00%)"), "Actual msg: {msg_up}");
 
         let mut t_down = CrossingTracker::without_cooldown();
         t_down.update_quote_at(&s, &q0, &cfg, t0);
@@ -275,8 +277,8 @@
             panic!("Event was not VolumeBurst");
         }
         let msg_down = burst_down.message("测试股票");
-        assert!(msg_down.contains("💥 盘口主卖砸盘！放量打压 -1.00%"), "Actual msg: {msg_down}");
-        assert!(msg_down.contains("现价 9.90 (-1.00%)"), "Actual msg: {msg_down}");
+        assert!(msg_down.contains("💥 盘口主卖砸盘！短线放量打压 -1.00%"), "Actual msg: {msg_down}");
+        assert!(msg_down.contains("现价 9.90 (今日 -1.00%)"), "Actual msg: {msg_down}");
 
         let mut t_flat = CrossingTracker::without_cooldown();
         t_flat.update_quote_at(&s, &q0, &cfg, t0);

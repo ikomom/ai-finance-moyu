@@ -264,3 +264,5 @@ mod dedup;
 mod trajectory;
 #[path = "macd_cross.rs"]
 mod macd_cross;
+#[path = "kdj_cross.rs"]
+mod kdj_cross;

@@ -314,4 +314,8 @@ export interface AnomalyAlertConfig {
   limitBoard: boolean
   indexMilestones?: boolean
   intradayMacdCross?: boolean
+  kdjCross?: boolean
+  kdjPeriods?: string[]
+  kdjLowD?: number
+  kdjHighD?: number
 }

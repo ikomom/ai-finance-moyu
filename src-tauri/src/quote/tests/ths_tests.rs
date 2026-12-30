@@ -63,3 +63,36 @@ fn test_rejects_stale_hs_1a0001_poisoned_with_today_date() {
     assert_eq!(ok.pre_close, 3476.47);
     assert_eq!(ok.points.len(), 2);
 }
+
+#[test]
+fn detects_frozen_lead_tail_only_when_white_moves_and_yellow_flat() {
+    let mut frozen_pts = Vec::new();
+    for i in 0..16 {
+        frozen_pts.push(TrendPoint {
+            time: 930 + i,
+            price: 3560.0 + i as f64 * 0.5,
+            cum_volume: 1000.0 * (i as f64 + 1.0),
+            cum_amount: 10000.0 * (i as f64 + 1.0),
+            avg_price: if i >= 6 { 3496.2 } else { 3550.0 - i as f64 * 5.0 },
+        });
+    }
+    let frozen_trend = Trend {
+        code: "sh000001".into(),
+        date: "20261230".into(),
+        pre_close: 3562.5,
+        points: frozen_pts,
+    };
+    assert!(ths::has_frozen_lead_tail(&frozen_trend));
+
+    let mut flat_both = frozen_trend.clone();
+    for p in &mut flat_both.points[6..] {
+        p.price = 3562.5;
+    }
+    assert!(!ths::has_frozen_lead_tail(&flat_both));
+
+    let mut normal = frozen_trend.clone();
+    for (i, p) in normal.points[6..].iter_mut().enumerate() {
+        p.avg_price = 3500.0 + i as f64;
+    }
+    assert!(!ths::has_frozen_lead_tail(&normal));
+}

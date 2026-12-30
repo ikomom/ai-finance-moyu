@@ -136,15 +136,15 @@ $$J_i = 3 K_i - 2 D_i = D_i + 3(K_i - D_i)$$
 ## 4. 告警阈值与防扰规范
 
 ### 4.1 触发判定规则
-在 `src-tauri/src/quote/indicators.rs` 的 `kdj_status` 诊断合成器中，按如下严格优先级判定状态：
+在 `src-tauri/src/quote/indicators.rs` 的 `kdj_status` 诊断合成器中，按如下严格优先级判定状态（已与主动提醒口径统一）：
 
 ```text
 [最新 Bar KDJ 状态综合判定流]
-  ├── 1. J > 100.0                       => "日线超买 J>100" (tone: warn, action: 逢高止盈)
-  ├── 2. J < 10.0                        => "日线超卖 J<10"  (tone: neutral, action: 谨防杀跌)
-  ├── 3. K > D 且 second_last_k <= second_last_d => "低位金叉"
-  ├── 4. K < D 且 second_last_k >= second_last_d => "高位死叉"
-  └── 5. 其他常规态                      => "K:{:.0} D:{:.0} J:{:.0}"
+  ├── 1. J > 100.0                                          => "日线超买 J>100" (tone: warn, action: 逢高止盈)
+  ├── 2. J < 10.0                                           => "日线超卖 J<10"  (tone: neutral, action: 谨防杀跌)
+  ├── 3. K > D 且 second_last_k <= second_last_d 且 D <= 30 => "低位金叉"
+  ├── 4. K < D 且 second_last_k >= second_last_d 且 D >= 70 => "高位死叉"
+  └── 5. 其他常规态                                          => "K:{:.0} D:{:.0} J:{:.0}"
 ```
 
 #### 均线系统与 KDJ 联合防御规则
@@ -155,13 +155,22 @@ $$J_i = 3 K_i - 2 D_i = D_i + 3(K_i - D_i)$$
    - 若 $J < 10.0$：强制将操盘基调置为 `neutral`，操盘动作转为 **“谨防杀跌”**，输出诊断文案：  
      *“空头承压但日线 J<{:.0} 极度超卖，严防地板盲目杀跌”*。
 
-### 4.2 节流防轰炸与静音机制
-- **桌面弹窗绝对静音红线**：
-  - 严格遵循 `AGENTS.md` §3 及 §7：KDJ 摆动指标属于辅助动量指标，**严禁推送任何 Windows 原生桌面系统通知弹窗或高频蜂鸣声**。
-  - 所有异动仅在挂件微标 `KLineBadge` 内部通过图标形态与色彩切换呈现，确保办公摸鱼环境下的绝对低调与零干扰。
+### 4.2 多周期 KDJ 低位金叉 / 高位死叉主动提醒
+- **配置与默认周期**：在「设置 → 异动提醒」提供独立开关 `kdjCross`（默认开启）、多选周期 `kdjPeriods`（可选 `30m / 60m / 120m / day / week`，默认勾选 `120m + day`）及高低位 D 值阈值 `kdjLowD` / `kdjHighD`（默认 `30 / 70`，严格超买超卖可改为 `20 / 80`）。
+- **触发阈值**（`src-tauri/src/crossing/kdj_cross.rs`）：
+  - **低位金叉**：`prev_K <= prev_D && K > D && D <= low_d && J > prev_J && (K - D) >= 1.0`（排除跌停封死盘口）。
+  - **高位死叉**：`prev_K >= prev_D && K < D && D >= high_d && J < prev_J && (D - K) >= 1.0`。
+  - 自动排除指数标的、停牌及零成交无波动 K 线，至少需要 `12` 根 K 线历史。
+- **去重与时段红线**：
+  - 仅在连续交易时段每 2 分钟轮询最新 K 线实时探测，集合竞价（`09:15-09:29`）与休市时段严格静默不弹桌面通知。
+  - 按 `(code, period, bar.date, direction)` 去重，同一根 K 线同方向最多提醒 1 次。
+  - 复用统一通知通道（桌面弹窗 + 底部提醒条 + `[ALERT]` 日志），文案统一附带周期、`K/D/J` 与 `现价 xx.xx (+x.xx%)`。
+
+### 4.3 节流防轰炸与日志留痕
+- **日线悬停微标静默**：`KLineBadge` 上的日线超买/超卖微标切换保持纯界面提示，不重复触发额外弹窗。
 - **日志留痕规范**：
-  - 日志级别使用标准 `log::info!(target: "ALERT", ...)`；
-  - 状态未发生跨越式跃迁（如持续维持超买）时，禁止在每次轮询中无节制输出日志，严格限制高频无序 I/O。
+  - 主动提醒命中时使用标准 `log::info!(target: "ALERT", ...)`；
+  - 状态未发生跨越式跃迁（如持续维持超买或同一根 K 线已提醒）时，禁止重复输出日志。
 
 ---
 
@@ -221,3 +230,6 @@ $$J_i = 3 K_i - 2 D_i = D_i + 3(K_i - D_i)$$
 | **前端 AI 钩子** | 提取 KLineData 中的 KDJ 状态作为特征 | [useAiDecision.ts](file:///D:/Project/private/ai/ai-finance-moyu/src/services/useAiDecision.ts#L216) |
 | **后端集成测试** | 日 K 线综合指标计算用例 | [kline_tests.rs](file:///D:/Project/private/ai/ai-finance-moyu/src-tauri/src/quote/tests/kline_tests.rs#L76-L113) |
 | **前端单元测试** | TypeScript KDJ 滚动递推与初值单测 | [indicators.test.ts](file:///D:/Project/private/ai/ai-finance-moyu/src/utils/indicators.test.ts#L97-L104) |
+| **主动提醒检测** | 多周期 KDJ 低位金叉/高位死叉规则与去重 | [kdj_cross.rs](file:///D:/Project/private/ai/ai-finance-moyu/src-tauri/src/crossing/kdj_cross.rs) |
+| **后台轮询调度** | 连续交易时段 2 分钟轮询与集合竞价静默 | [kdj_alerts.rs](file:///D:/Project/private/ai/ai-finance-moyu/src-tauri/src/poller/kdj_alerts.rs) |
+| **主动提醒单测** | 阈值过滤、去重、指数/跌停屏蔽及配置兼容 | [kdj_cross.rs](file:///D:/Project/private/ai/ai-finance-moyu/src-tauri/src/crossing/tests/kdj_cross.rs) |

@@ -54,6 +54,18 @@ pub(super) fn default_expma() -> [u32; 2] {
     [12, 50]
 }
 
+pub(super) fn default_kdj_periods() -> Vec<String> {
+    vec!["120m".into(), "day".into()]
+}
+
+pub(super) fn default_kdj_low_d() -> f64 {
+    30.0
+}
+
+pub(super) fn default_kdj_high_d() -> f64 {
+    70.0
+}
+
 /// Configurable switches for intraday real-time anomaly alerts.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", default)]
@@ -70,6 +82,17 @@ pub struct AnomalyAlertConfig {
     pub index_milestones: bool,
     /// 1分钟分时 MACD 低位金叉 / 高位死叉提醒（覆盖个股、ETF 与指数，同向冷却 30 分钟）
     pub intraday_macd_cross: bool,
+    /// 多周期 KDJ 低位金叉 / 高位死叉提醒（默认开启，周期可配）
+    pub kdj_cross: bool,
+    /// KDJ 金叉/死叉监听周期列表（支持 30m / 60m / 120m / day / week，默认 120m + day）
+    #[serde(default = "default_kdj_periods")]
+    pub kdj_periods: Vec<String>,
+    /// KDJ 低位金叉 D 值上限（默认 30，严格超卖可用 20）
+    #[serde(default = "default_kdj_low_d")]
+    pub kdj_low_d: f64,
+    /// KDJ 高位死叉 D 值下限（默认 70，严格超买可用 80）
+    #[serde(default = "default_kdj_high_d")]
+    pub kdj_high_d: f64,
 }
 
 impl Default for AnomalyAlertConfig {
@@ -81,6 +104,10 @@ impl Default for AnomalyAlertConfig {
             limit_board: true,
             index_milestones: true,
             intraday_macd_cross: true,
+            kdj_cross: true,
+            kdj_periods: default_kdj_periods(),
+            kdj_low_d: default_kdj_low_d(),
+            kdj_high_d: default_kdj_high_d(),
         }
     }
 }

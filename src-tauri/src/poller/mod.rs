@@ -46,6 +46,7 @@ pub async fn run(app: AppHandle) {
     let mut last_trend: Option<Instant> = Some(Instant::now());
     let _ = poll_market_overview(&app).await;
     let mut last_market: Option<Instant> = Some(Instant::now());
+    let mut last_kdj: Option<Instant> = None;
     let mut last_session: Option<market::Session> = None;
 
     loop {
@@ -106,6 +107,13 @@ pub async fn run(app: AppHandle) {
                 let _ = poll_trends(&app).await;
                 last_trend = Some(Instant::now());
             }
+
+            if session.is_continuous_trading()
+                && last_kdj.is_none_or(|t| t.elapsed() >= Duration::from_secs(120))
+            {
+                kdj_alerts::poll_kdj_alerts(&app).await;
+                last_kdj = Some(Instant::now());
+            }
         }
 
         let wait = if need_retry {
@@ -156,6 +164,7 @@ pub fn emit_snapshot(app: &AppHandle) {
 }
 
 pub(crate) mod status;
+mod kdj_alerts;
 mod trends;
 
 pub use trends::poll_trends;

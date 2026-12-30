@@ -1,7 +1,32 @@
+import { For, Show } from 'solid-js'
 import { useSettings } from './SettingsContext'
+
+const KDJ_PERIOD_OPTIONS = [
+  { id: '30m', label: '30m' },
+  { id: '60m', label: '60m' },
+  { id: '120m', label: '120m' },
+  { id: 'day', label: '日K' },
+  { id: 'week', label: '周K' },
+] as const
+
+const DEFAULT_KDJ_PERIODS = ['120m', 'day']
 
 export function AlertsTab() {
   const { form, setForm } = useSettings()
+
+  const activeKdjPeriods = () => {
+    const list = form.anomalyAlerts?.kdjPeriods
+    return Array.isArray(list) && list.length > 0 ? list : DEFAULT_KDJ_PERIODS
+  }
+
+  const toggleKdjPeriod = (id: string) => {
+    const cur = activeKdjPeriods()
+    const has = cur.includes(id)
+    if (has && cur.length <= 1) return
+    const next = has ? cur.filter((p) => p !== id) : [...cur, id]
+    const ordered = KDJ_PERIOD_OPTIONS.map((o) => o.id).filter((p) => next.includes(p))
+    setForm('anomalyAlerts', 'kdjPeriods', ordered)
+  }
 
   return (
     <div class="tab-pane">
@@ -144,6 +169,71 @@ export function AlertsTab() {
             <span class="switch-slider" />
             <span>📊 分时 MACD 低位金叉 / 高位死叉提醒（覆盖个股、ETF 与大盘指数，同向冷却 30 分钟）</span>
           </label>
+          <label class="switch-label">
+            <input
+              type="checkbox"
+              class="switch-input"
+              checked={form.anomalyAlerts?.kdjCross ?? true}
+              onChange={(e) => setForm('anomalyAlerts', 'kdjCross', e.currentTarget.checked)}
+            />
+            <span class="switch-slider" />
+            <span>🎯 KDJ 低位金叉 / 高位死叉提醒（同根 K 线去重，默认低位 D≤30 / 高位 D≥70）</span>
+          </label>
+          <Show when={form.anomalyAlerts?.kdjCross ?? true}>
+            <div class="kdj-period-row">
+              <span class="kdj-period-label">监听周期：</span>
+              <For each={KDJ_PERIOD_OPTIONS}>
+                {(opt) => {
+                  const selected = () => activeKdjPeriods().includes(opt.id)
+                  return (
+                    <button
+                      type="button"
+                      class="kdj-period-pill"
+                      classList={{ active: selected() }}
+                      aria-pressed={selected()}
+                      onClick={() => toggleKdjPeriod(opt.id)}
+                    >
+                      {opt.label}
+                    </button>
+                  )
+                }}
+              </For>
+              <span class="kdj-period-hint">默认 120m + 日K，至少保留 1 个周期</span>
+            </div>
+            <div class="kdj-threshold-row">
+              <label class="kdj-threshold-item">
+                <span>低位金叉 D ≤</span>
+                <input
+                  type="number"
+                  class="kdj-threshold-input"
+                  min="5"
+                  max="50"
+                  step="5"
+                  value={form.anomalyAlerts?.kdjLowD ?? 30}
+                  onInput={(e) => {
+                    const v = Number(e.currentTarget.value)
+                    if (Number.isFinite(v)) setForm('anomalyAlerts', 'kdjLowD', Math.min(50, Math.max(5, v)))
+                  }}
+                />
+              </label>
+              <label class="kdj-threshold-item">
+                <span>高位死叉 D ≥</span>
+                <input
+                  type="number"
+                  class="kdj-threshold-input"
+                  min="50"
+                  max="95"
+                  step="5"
+                  value={form.anomalyAlerts?.kdjHighD ?? 70}
+                  onInput={(e) => {
+                    const v = Number(e.currentTarget.value)
+                    if (Number.isFinite(v)) setForm('anomalyAlerts', 'kdjHighD', Math.min(95, Math.max(50, v)))
+                  }}
+                />
+              </label>
+              <span class="kdj-period-hint">严格超买超卖可用 20 / 80</span>
+            </div>
+          </Show>
         </div>
       </div>
 

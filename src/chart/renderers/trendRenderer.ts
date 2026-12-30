@@ -57,16 +57,27 @@ export function drawTrendPrice(
   ctx.lineJoin = 'round'
   ctx.stroke(path)
 
-  // 均价线 (连续交易时段均价有效时绘制)
-  const validAvgPoints = points.filter((p) => p.avgPrice && isValidAvg(p.avgPrice, preClose))
-  if (validAvgPoints.length >= 2) {
-    const avgPath = new Path2D()
-    validAvgPoints.forEach((p, i) => {
+  // 均价线 / 指数领先黄线（遇到缺失或无效点时断开，不强行拉直线桥接）
+  const avgPath = new Path2D()
+  let inSegment = false
+  let validAvgCount = 0
+  for (let i = 0; i < points.length; i++) {
+    const p = points[i]
+    if (p.avgPrice && isValidAvg(p.avgPrice, preClose)) {
       const x = xOf(p.slot)
-      const y = yOf(p.avgPrice!)
-      if (i === 0) avgPath.moveTo(x, y)
-      else avgPath.lineTo(x, y)
-    })
+      const y = yOf(p.avgPrice)
+      if (!inSegment) {
+        avgPath.moveTo(x, y)
+        inSegment = true
+      } else {
+        avgPath.lineTo(x, y)
+      }
+      validAvgCount++
+    } else {
+      inSegment = false
+    }
+  }
+  if (validAvgCount >= 2) {
     ctx.strokeStyle = avgColor
     ctx.lineWidth = isIndex ? 1.2 : 1
     ctx.stroke(avgPath)

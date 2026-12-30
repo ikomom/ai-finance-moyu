@@ -40,8 +40,8 @@ fn test_trajectory_aware_breakout_and_rearm() {
     match &evs1[0] {
         CrossingEvent::AlertPct { threshold, .. } => {
             assert_eq!(*threshold, 3.0);
-            assert!(evs1[0].message("平安银行").contains("向上突破 +3.0%"));
-            assert!(evs1[0].message("平安银行").contains("现价 10.35 (+3.50%)"));
+            assert!(evs1[0].message("平安银行").contains("当日涨幅突破 +3.0%"));
+            assert!(evs1[0].message("平安银行").contains("现价 10.35 (今日 +3.50%)"));
             assert_eq!(evs1[0].badge(), "📈突破+3.0%(+3.50%)");
         }
         _ => panic!("Expected AlertPct"),
@@ -54,8 +54,8 @@ fn test_trajectory_aware_breakout_and_rearm() {
         CrossingEvent::AlertPct { threshold, tier, .. } => {
             assert_eq!(*threshold, 5.0);
             assert_eq!(*tier, 2);
-            assert!(evs2[0].message("平安银行").contains("强势冲破 +5.0%"));
-            assert!(evs2[0].message("平安银行").contains("现价 10.52 (+5.20%)"));
+            assert!(evs2[0].message("平安银行").contains("当日涨幅冲破 +5.0%"));
+            assert!(evs2[0].message("平安银行").contains("现价 10.52 (今日 +5.20%)"));
             assert_eq!(evs2[0].badge(), "📈突破+5.0%(+5.20%)");
         }
         _ => panic!("Expected AlertPct tier 2"),
@@ -91,8 +91,8 @@ fn test_trajectory_aware_breakdown_distinguishes_from_breakout() {
         CrossingEvent::AlertPct { threshold, pct, .. } => {
             assert_eq!(*threshold, 3.0);
             assert_eq!(*pct, -3.2);
-            assert!(evs1[0].message("平安银行").contains("向下跌破 -3.0%"));
-            assert!(evs1[0].message("平安银行").contains("现价 9.68 (-3.20%)"));
+            assert!(evs1[0].message("平安银行").contains("当日跌幅跌破 -3.0%"));
+            assert!(evs1[0].message("平安银行").contains("现价 9.68 (今日 -3.20%)"));
             assert!(!evs1[0].message("平安银行").contains("突破"), "Downward drop must never be called 突破");
             assert_eq!(evs1[0].badge(), "📉跌破-3.0%(-3.20%)");
         }
@@ -121,7 +121,7 @@ fn test_multi_tier_jump_reports_only_highest_tier() {
         CrossingEvent::AlertPct { threshold, tier, .. } => {
             assert_eq!(*threshold, 7.0);
             assert_eq!(*tier, 3);
-            assert!(evs[0].message("平安银行").contains("爆量大涨突破 +7.0%"));
+            assert!(evs[0].message("平安银行").contains("当日涨幅突破 +7.0%"));
         }
         _ => panic!("Expected highest tier AlertPct"),
     }

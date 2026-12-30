@@ -114,9 +114,9 @@ pub fn compute_kline_indicators(code: &str, mut bars: Vec<KLineBar>) -> KLineDat
                     Some("日线超买 J>100".to_string())
                 } else if j < 10.0 {
                     Some("日线超卖 J<10".to_string())
-                } else if k > d && second_last_k <= second_last_d {
+                } else if k > d && second_last_k <= second_last_d && d <= 30.0 {
                     Some("低位金叉".to_string())
-                } else if k < d && second_last_k >= second_last_d {
+                } else if k < d && second_last_k >= second_last_d && d >= 70.0 {
                     Some("高位死叉".to_string())
                 } else {
                     Some(format!("K:{:.0} D:{:.0} J:{:.0}", k, d, j))

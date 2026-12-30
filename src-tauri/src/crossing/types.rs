@@ -216,6 +216,18 @@ pub enum CrossingEvent {
         #[serde(default)]
         index_resonant: bool,
     },
+    /// 多周期 KDJ 低位金叉或高位死叉
+    #[serde(rename_all = "camelCase")]
+    KdjCross {
+        code: String,
+        period: String,
+        is_golden: bool,
+        k: f64,
+        d: f64,
+        j: f64,
+        price: f64,
+        change_pct: f64,
+    },
 }
 
 impl CrossingEvent {
@@ -229,6 +241,7 @@ impl CrossingEvent {
             CrossingEvent::LimitBoard { code, .. } => code,
             CrossingEvent::IndexMilestone { code, .. } => code,
             CrossingEvent::IntradayMacdCross { code, .. } => code,
+            CrossingEvent::KdjCross { code, .. } => code,
         }
     }
 
@@ -242,6 +255,7 @@ impl CrossingEvent {
             CrossingEvent::PriceLine { price, .. } => Some(*price),
             CrossingEvent::IndexMilestone { price, .. } => Some(*price),
             CrossingEvent::IntradayMacdCross { price, .. } => Some(*price),
+            CrossingEvent::KdjCross { price, .. } => Some(*price),
             CrossingEvent::AlertPct { price, .. } => (*price > 0.0).then_some(*price),
         }
     }
