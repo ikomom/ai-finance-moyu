@@ -17,16 +17,18 @@ pub(super) async fn poll_quotes(app: &AppHandle) -> Result<(), String> {
         let state = app.state::<AppState>();
         let cfg = state.config.lock().unwrap_or_else(|e| e.into_inner());
         let portfolio = state.portfolio.lock().unwrap_or_else(|e| e.into_inner());
+        let previews = state.preview_codes.lock().unwrap_or_else(|e| e.into_inner());
         let watchlist_codes = cfg.codes();
         let mut all_codes = watchlist_codes.clone();
-        for pos in &portfolio.positions {
-            if !all_codes.contains(&pos.code) {
-                all_codes.push(pos.code.clone());
-            }
-        }
-        for ord in &portfolio.pending_orders {
-            if !all_codes.contains(&ord.code) {
-                all_codes.push(ord.code.clone());
+        for code in portfolio
+            .positions
+            .iter()
+            .map(|p| &p.code)
+            .chain(portfolio.pending_orders.iter().map(|o| &o.code))
+            .chain(previews.iter())
+        {
+            if !all_codes.contains(code) {
+                all_codes.push(code.clone());
             }
         }
         (all_codes, watchlist_codes, cfg.data_source)

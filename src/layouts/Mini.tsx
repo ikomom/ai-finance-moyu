@@ -5,7 +5,9 @@ import './Mini.css'
 import { sanitizeTrendForQuote } from '../chart'
 import { getSavedTrendSubmode } from '../components/FooterControls'
 import { Grip } from '../components/Grip'
-import { PillTabs } from '../components/PillTabs'
+import { MiniSearchBar } from '../components/mini/MiniSearchBar'
+import { sameCode, usePreviewTabs } from '../components/mini/usePreviewTabs'
+import { PillTabs, type PillTabItem } from '../components/PillTabs'
 import { GroupDropdown } from '../components/watch/GroupDropdown'
 import { useMainOverlayMode } from '../hooks/useMainOverlayMode'
 import { useSubchartMode } from '../hooks/useSubchartMode'
@@ -27,7 +29,8 @@ import { MAX_TREND_DAYS, sliceMultiDayTrend, useMultiDayZoom } from './useMultiD
 
 /**
  * Layout 2 — 迷你图.
- * Fast pill tabs, 1~5 day wheel zoom, hover crosshair display & intraday high/low stats.
+ * Fast pill tabs + preview tabs + top-right stock search, 1~5 day wheel zoom,
+ * hover crosshair display & intraday high/low stats.
  */
 export function Mini(props: { flash: boolean }) {
   const s = () => snapshot()!
@@ -46,7 +49,7 @@ export function Mini(props: { flash: boolean }) {
   const activeGroupId = () => s()?.config.activeGroupId ?? ALL_GROUP_ID
   const watchlist = () => filterWatchlistByGroup(s()?.config.watchlist ?? [], activeGroupId())
   const quotes = () => filterQuotesByGroup(s()?.quotes ?? [], s()?.config.watchlist ?? [], activeGroupId())
-  const item = () => {
+  const watchItem = () => {
     const list = watchlist()
     return list[selectedIndex()] ?? list[0]
   }
@@ -55,13 +58,6 @@ export function Mini(props: { flash: boolean }) {
     const n = quotes().length
     if (n > 0 && selectedIndex() >= n) setSelected(0)
   })
-
-  const quote = () => {
-    const it = item()
-    return it ? quotes().find((q) => q.code === it.code) : undefined
-  }
-  const indicatorParams = () => resolveIndicatorParams(item(), s()?.config?.indicatorConfig)
-  const isIndex = () => isIndexCode(quote()?.code ?? '')
 
   const activeMode = () => {
     const m = manualMode()
@@ -72,6 +68,27 @@ export function Mini(props: { flash: boolean }) {
   createEffect(() => {
     setActiveMiniMode(activeMode())
   })
+
+  const previews = usePreviewTabs({
+    snapshot: s,
+    visibleWatchlist: watchlist,
+    visibleQuotes: quotes,
+    selectedIndex,
+    setSelected,
+    onSelectWatchlistTab: selectMiniStock,
+    activeMode,
+  })
+
+  const isPreview = () => Boolean(previews.activePreview())
+  const item = () => (isPreview() ? undefined : watchItem())
+  const quote = () => {
+    const pq = previews.activePreviewQuote()
+    if (pq) return pq
+    const it = watchItem()
+    return it ? quotes().find((q) => q.code === it.code) : undefined
+  }
+  const indicatorParams = () => resolveIndicatorParams(item(), s()?.config?.indicatorConfig)
+  const isIndex = () => isIndexCode(quote()?.code ?? '')
 
   const clearHover = () => {
     setHoveredPoint(null); setHoveredPointExtra(null); setHoveredAuctionPoint(null); setHoveredKBar(null); setHoveredKExtra(null)
@@ -108,6 +125,7 @@ export function Mini(props: { flash: boolean }) {
     const override = miniModeOverride()
     if (override) {
       drill.clearHistoryDrill()
+      previews.clearActivePreview()
       multiZoom.syncFromOverride(override)
       setManualMode(override)
       setMiniModeOverride(null)
@@ -115,14 +133,14 @@ export function Mini(props: { flash: boolean }) {
   })
 
   createEffect(() => {
-    selectedIndex()
+    quote()?.code
     clearHover()
   })
 
   let lastTrendTarget = ''
   let trendDebounceTimer: ReturnType<typeof setTimeout> | undefined
   createEffect(() => {
-    const code = item()?.code
+    const code = quote()?.code
     if (code && code !== lastTrendTarget) {
       lastTrendTarget = code
       if (trendDebounceTimer) clearTimeout(trendDebounceTimer)
@@ -134,20 +152,48 @@ export function Mini(props: { flash: boolean }) {
 
   let lastTabWheelTime = 0
   const handleTabsWheel = (e: WheelEvent) => {
-    const n = quotes().length
-    if (n <= 1) return
+    const total = quotes().length + previews.previewTabs().length
+    if (total <= 1) return
     e.preventDefault(); e.stopPropagation()
     const now = Date.now()
     if (now - lastTabWheelTime < 60) return
     lastTabWheelTime = now
-    if (e.deltaY > 0) setSelected((selectedIndex() + 1) % n)
-    else if (e.deltaY < 0) setSelected((selectedIndex() - 1 + n) % n)
+    if (e.deltaY > 0) previews.stepCombinedTab(1)
+    else if (e.deltaY < 0) previews.stepCombinedTab(-1)
   }
 
   const handleCardWheel = (e: WheelEvent) => {
     if (drill.historyDrillDay()) {
       e.preventDefault(); e.stopPropagation()
       drill.stepHistoryDay(e.deltaY > 0 ? 1 : -1)
+    }
+  }
+
+  const combinedTabs = (): PillTabItem[] => [
+    ...quotes().map((q) => ({ id: q.code, label: q.name, title: `${q.name} (${q.code})` })),
+    ...previews.previewTabs().map((p) => ({
+      id: p.code,
+      label: p.name,
+      title: `${p.name} (${p.code}) — 临时预览标签页，中键或点×关闭`,
+      preview: true,
+      onClose: () => previews.closePreviewTab(p.code),
+    })),
+  ]
+
+  const activeTabIndex = () => {
+    const code = previews.activePreviewCode()
+    if (!code) return selectedIndex()
+    const idx = previews.previewTabs().findIndex((p) => sameCode(p.code, code))
+    return idx >= 0 ? quotes().length + idx : selectedIndex()
+  }
+
+  const handleTabSelect = (idx: number) => {
+    const watchCount = quotes().length
+    if (idx < watchCount) {
+      previews.selectWatchlistTab(idx)
+    } else {
+      const target = previews.previewTabs()[idx - watchCount]
+      if (target) previews.selectPreviewTab(target.code)
     }
   }
 
@@ -165,16 +211,29 @@ export function Mini(props: { flash: boolean }) {
     >
       <PillTabs
         prefix={<GroupDropdown />}
-        items={quotes().map((q) => ({ id: q.code, label: q.name, title: `${q.name} (${q.code})` }))}
-        selectedIndex={selectedIndex()}
-        onSelect={selectMiniStock}
+        suffix={
+          <MiniSearchBar
+            watchlist={s()?.config.watchlist ?? []}
+            previewTabs={previews.previewTabs()}
+            onSelectResult={(res) => {
+              drill.clearHistoryDrill()
+              previews.openFromSearch(res)
+            }}
+            onQuickAdd={(res) => {
+              void previews.promoteToWatchlist({ code: res.code, name: res.name, category: res.category })
+            }}
+          />
+        }
+        items={combinedTabs()}
+        selectedIndex={activeTabIndex()}
+        onSelect={handleTabSelect}
         onWheel={handleTabsWheel}
         onItemContextMenu={(tabItem) => {
           void invoke('show_context_menu', { code: String(tabItem.id) })
         }}
       />
 
-      <Show when={quote()} fallback={<MiniEmpty item={item()} status={s().status} />}>
+      <Show when={quote()} fallback={<MiniEmpty item={watchItem()} status={s().status} />}>
         {(q) => (
           <MiniBody
             quote={q} item={item} snapshot={s} activeMode={activeMode} isIndex={isIndex} kline={loaders.kline}
@@ -200,6 +259,11 @@ export function Mini(props: { flash: boolean }) {
             onPrevHistoryDay={() => drill.stepHistoryDay(-1)} onNextHistoryDay={() => drill.stepHistoryDay(1)}
             onSelectDay={(day, origin = 'five_day') => drill.enterHistoryDrill(day, origin)}
             onExitHistoryDrill={drill.exitHistoryDrill}
+            isPreview={isPreview}
+            onAddPreviewToWatchlist={() => {
+              const p = previews.activePreview()
+              if (p) void previews.promoteToWatchlist(p)
+            }}
             hover={{
               point: hoveredPoint, setPoint: setHoveredPoint,
               pointExtra: hoveredPointExtra, setPointExtra: setHoveredPointExtra,

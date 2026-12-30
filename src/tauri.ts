@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core'
-import type { BackupInfo, DayTrend, KlinePeriod, KLineData, MigrateResult, MultiDayTrend, StorageStats, Trend } from './types'
+import type { BackupInfo, DayTrend, KlinePeriod, KLineData, MigrateResult, MultiDayTrend, SearchResult, StorageStats, Trend } from './types'
 import type {
   CustomSeatMapping,
   MarketDragonTigerOverview,
@@ -31,6 +31,27 @@ export function logToBackend(msg: string, level: 'INFO' | 'WARN' | 'ERROR' = 'IN
 export function setTrendTargets(targets: string[]): void {
   if (!inTauri()) return
   void invoke('set_trend_targets', { targets }).catch(() => {})
+}
+
+/**
+ * Sync temporary Mini preview tab codes to backend so they receive live quotes & trends.
+ */
+export function setPreviewCodes(codes: string[]): void {
+  if (!inTauri()) return
+  void invoke('set_preview_codes', { codes }).catch(() => {})
+}
+
+/**
+ * Search A-share / index / ETF securities via backend search endpoint.
+ */
+export async function searchSecurities(query: string): Promise<SearchResult[]> {
+  if (!inTauri()) return []
+  try {
+    return (await invoke<SearchResult[]>('search_securities', { query })) ?? []
+  } catch (e) {
+    logToBackend(`searchSecurities failed for "${query}": ${e}`, 'WARN')
+    return []
+  }
 }
 
 /**

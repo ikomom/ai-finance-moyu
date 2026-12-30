@@ -16,10 +16,12 @@ pub async fn poll_trends(app: &AppHandle) -> Result<(), String> {
         let state = app.state::<AppState>();
         let cfg = state.config.lock().unwrap_or_else(|e| e.into_inner());
         let targets = state.active_trend_targets.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let preview_codes = state.preview_codes.lock().unwrap_or_else(|e| e.into_inner()).clone();
         let watchlist_codes = cfg.codes();
         let final_codes = match targets {
             Some(t) => {
-                let set: std::collections::HashSet<_> = watchlist_codes.into_iter().collect();
+                let mut set: std::collections::HashSet<_> = watchlist_codes.into_iter().collect();
+                set.extend(preview_codes);
                 t.into_iter().filter(|c| set.contains(c)).collect::<Vec<_>>()
             }
             None => {
@@ -190,7 +192,7 @@ fn check_intraday_macd_alerts(app: &AppHandle) {
     }
 }
 
-pub(super) fn update_trend_signals(state: &AppState, enabled: bool) {
+pub(crate) fn update_trend_signals(state: &AppState, enabled: bool) {
     if !enabled {
         state.trend_signals.lock().unwrap_or_else(|e| e.into_inner()).clear();
         return;

@@ -63,7 +63,7 @@ export function Widget() {
 
   const handleMouseLeave = (e: MouseEvent) => {
     clearLeaveTimer()
-    if (e.buttons > 0 || isContextMenuOpen()) return
+    if (e.buttons > 0 || isContextMenuOpen() || document.activeElement?.matches?.('input, textarea')) return
 
     const mode = visibilityMode()
     const edge = dockEdge()
