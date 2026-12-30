@@ -215,4 +215,63 @@ describe('drawKline', () => {
     const limitUpBar: KLineBar = { date: '2026-11-19', open: 11.00, close: 11.00, high: 11.00, low: 11.00, volume: 100 }
     expect(isBarUp(limitUpBar, prevUp)).toBe(true)
   })
+
+  it('paints thickened top purple cap on limit-up day and bottom green cap on limit-down day', () => {
+    const rects: Array<{ fillStyle: string; x: number; y: number; w: number; h: number }> = []
+    const target: Record<string, unknown> = {
+      canvas: undefined,
+      fillStyle: '',
+      measureText: () => ({ width: 10 }),
+      createLinearGradient: () => ({ addColorStop: () => {} }),
+      getImageData: () => ({ data: new Uint8ClampedArray(4) }),
+      fillRect(x: number, y: number, w: number, h: number) {
+        rects.push({ fillStyle: String(target.fillStyle), x, y, w, h })
+      },
+    }
+    const ctx = new Proxy(target, {
+      get(obj, prop: string) {
+        if (prop in obj) return obj[prop]
+        return () => undefined
+      },
+      set(obj, prop: string, val) {
+        obj[prop] = val
+        return true
+      },
+    })
+    const canvas = {
+      width: 0,
+      height: 0,
+      clientWidth: 420,
+      clientHeight: 240,
+      dataset: {} as Record<string, string>,
+      getBoundingClientRect: () => ({ width: 420, height: 240, top: 0, left: 0, right: 420, bottom: 240 }),
+      getContext: () => ctx,
+    } as unknown as HTMLCanvasElement
+
+    const limitBars: KLineBar[] = [
+      // Historical bar 0 far below today's quote.preClose (11.0): must NOT false-trigger limit_down
+      { date: '2026-12-24', open: 8.1, close: 8.2, high: 8.3, low: 8.0, volume: 1000 },
+      { date: '2026-12-25', open: 8.3, close: 8.6, high: 8.7, low: 8.2, volume: 1000 },
+      { date: '2026-12-26', open: 8.8, close: 9.46, high: 9.46, low: 8.75, volume: 2500 }, // +10% 涨停
+      { date: '2026-12-27', open: 9.2, close: 8.51, high: 9.25, low: 8.51, volume: 2100 }, // -10% 跌停
+    ]
+
+    drawKline({
+      canvas,
+      props: { subchartMode: 'vol', period: 'day' },
+      bars: limitBars,
+      quote,
+      hoveredIndex: null,
+      visibleCount: 20,
+      offsetRight: 0,
+    })
+
+    // Dark theme caps: #e879f9 (limit-up top) & #4ade80 (limit-down bottom), height 3px
+    const upCaps = rects.filter((r) => r.fillStyle === '#e879f9' && r.h === 3)
+    const downCaps = rects.filter((r) => r.fillStyle === '#4ade80' && r.h === 3)
+    expect(upCaps.length).toBe(1)
+    expect(downCaps.length).toBe(1)
+    // Limit-up cap sits near top of candle (smaller Y) than limit-down cap (larger Y)
+    expect(upCaps[0].y).toBeLessThan(downCaps[0].y)
+  })
 })

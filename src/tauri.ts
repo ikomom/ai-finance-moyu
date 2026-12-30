@@ -37,7 +37,10 @@ export function setTrendTargets(targets: string[]): void {
  * Request candlestick series from backend with optional period.
  */
 export async function fetchKLine(code: string, period?: KlinePeriod): Promise<KLineData | null> {
-  if (!inTauri()) return null
+  if (!inTauri()) {
+    const { demoKLine } = await import('./demo')
+    return demoKLine(code)
+  }
   try {
     return await invoke<KLineData>('get_kline', { code, period })
   } catch (e) {

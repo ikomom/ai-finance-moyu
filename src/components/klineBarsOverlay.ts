@@ -2,6 +2,7 @@
 
 import { COLOR_MA10, COLOR_MA20, COLOR_MA5, diagnoseMacd, FONT } from '../chart'
 import { DOWN, fmtPrice, fmtVol, UP } from '../types'
+import { detectDailyLimitBar } from './klineLimit'
 import { isBarUp, type KlinePaint } from './klinePaintTypes'
 import { paintKlineTradeMarkers } from './klineTradeMarkers'
 
@@ -9,14 +10,19 @@ export function paintBarsAndOverlay(c: KlinePaint): void {
   const { ctx, props, xOfIdx, yOfPrice, volT, volH, plotL, plotW, priceT, slice, allBars, startIdx, barW, chartTheme, hoveredIndex } = c
   const subMode = props.subchartMode ?? 'vol'
 
-    // 4. Candlesticks
+    // 4. Candlesticks (+ Tonghuashun-style thickened limit-up top / limit-down bottom cap lines)
+    const capH = 3
+    const capW = Math.max(barW, Math.min(c.slotW - 0.6, barW + 2))
+    const code = c.quote?.code
+    const name = c.quote?.name
+
     for (let i = 0; i < slice.length; i++) {
       const b = slice[i]
       const cx = xOfIdx(i)
       const globalIdx = startIdx + i
       const prevBar = globalIdx > 0 ? allBars[globalIdx - 1] : undefined
       const isUp = isBarUp(b, prevBar)
-      const color = isUp ? UP : DOWN
+      const color = isUp ? chartTheme.up : chartTheme.down
 
       ctx.strokeStyle = color
       ctx.fillStyle = color
@@ -37,12 +43,22 @@ export function paintBarsAndOverlay(c: KlinePaint): void {
       const botY = Math.max(yo, yc)
       const bodyH = Math.max(1.5, botY - topY)
 
-      ctx.fillRect(
-        Math.round(cx - barW / 2),
-        Math.round(topY),
-        Math.round(barW),
-        Math.round(bodyH)
-      )
+      ctx.fillRect(Math.round(cx - barW / 2), Math.round(topY), Math.round(barW), Math.round(bodyH))
+
+      // Daily limit-up / limit-down thickened cap line
+      const limitKind = detectDailyLimitBar({
+        bar: b, prevBar, fallbackPreClose: allBars.length === 1 ? c.quote?.preClose : undefined,
+        code, name, period: props.period,
+      })
+      if (limitKind === 'limit_up') {
+        const capY = Math.max(priceT, Math.round(Math.min(topY, yh)) - 2)
+        ctx.fillStyle = chartTheme.limitUpCap
+        ctx.fillRect(Math.round(cx - capW / 2), capY, Math.max(2, Math.round(capW)), capH)
+      } else if (limitKind === 'limit_down') {
+        const capY = Math.min(priceT + c.priceH - capH, Math.round(Math.max(botY, yl)) - 1)
+        ctx.fillStyle = chartTheme.limitDownCap
+        ctx.fillRect(Math.round(cx - capW / 2), capY, Math.max(2, Math.round(capW)), capH)
+      }
     }
 
     // 5. Moving Average Curves (MA vs EXPMA)

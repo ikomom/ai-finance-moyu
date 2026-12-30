@@ -261,6 +261,7 @@ export function drawKline(ctxIn: KlineDrawContext): void {
     const paint: KlinePaint = {
       ctx,
       props,
+      quote: ctxIn.quote,
       slice,
       allBars,
       startIdx,

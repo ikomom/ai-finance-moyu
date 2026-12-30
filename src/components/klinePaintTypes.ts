@@ -3,12 +3,13 @@
 //! The renderer was one 500-line function; splitting it needs a single explicit
 //! bundle of the values every stage reads (AGENTS.md §11).
 
-import type { KLineBar } from '../types'
+import type { KLineBar, Quote } from '../types'
 import type { KlineDrawProps } from './klineDraw'
 
 export interface KlinePaint {
   ctx: CanvasRenderingContext2D
   props: KlineDrawProps
+  quote?: Quote
   /** Bars visible in the current window, left to right. */
   slice: KLineBar[]
   /** Full series, needed by the MA recursion which looks back before the window. */
@@ -27,6 +28,10 @@ export interface KlinePaint {
   chartTheme: {
     axisText: string
     grid: string
+    up: string
+    down: string
+    limitUpCap: string
+    limitDownCap: string
     expFast: string
     expSlow: string
     legendBadgeBg: string
