@@ -6,7 +6,7 @@ const WHEEL_OPTIONS: { value: MiniWheelMode; label: string; desc: string }[] = [
   {
     value: 'off',
     label: '关闭',
-    desc: '当前效果：画布区滚轮不切换周期；仅悬停顶部个股标签栏时可滚轮切股。',
+    desc: '当前效果：画布区滚轮不切换周期；悬停顶部标签栏或标头价格区可滚轮切股。',
   },
   {
     value: 'multiday',
@@ -56,7 +56,7 @@ export function InteractionTab() {
                 <span class="new-pill">新</span>
               </Show>
             </div>
-            <div class="seq-row-desc">顶部标签栏滚轮始终切股。</div>
+            <div class="seq-row-desc">顶部标签栏与标头价格区滚轮始终切股。</div>
           </div>
           <div class="seq-seg" role="group" aria-label="行情区滚轮行为">
             <For each={WHEEL_OPTIONS}>

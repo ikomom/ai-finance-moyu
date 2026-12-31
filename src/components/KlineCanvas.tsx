@@ -27,6 +27,7 @@ export interface KlineCanvasProps {
   expmaColors?: string[]
   macdParams?: [number, number, number]
   period?: string
+  wheelZoom?: boolean
   drillableDates?: string[]
   onToggleOverlayMode?: () => void
   onHoverBar?: (
@@ -131,11 +132,10 @@ export function KlineCanvas(props: KlineCanvasProps) {
 
   // Mouse / Wheel Event Handlers
   const handleWheel = (e: WheelEvent) => {
+    if (props.wheelZoom === false && !e.ctrlKey) return
     e.preventDefault()
     e.stopPropagation()
-
-    const step = e.deltaY > 0 ? 4 : -4
-    const newCount = Math.min(160, Math.max(20, visibleCount() + step))
+    const newCount = Math.min(160, Math.max(20, visibleCount() + (e.deltaY > 0 ? 4 : -4)))
     setVisibleCount(newCount)
   }
 

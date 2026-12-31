@@ -1,4 +1,4 @@
-import { createEffect, createSignal, Show } from 'solid-js'
+import { createEffect, createMemo, createSignal, Show } from 'solid-js'
 import { invoke } from '@tauri-apps/api/core'
 import './Mini.css'
 
@@ -47,12 +47,15 @@ export function Mini(props: { flash: boolean }) {
   const { overlayMode, toggleOverlayMode } = useMainOverlayMode(() => s()?.config?.indicatorConfig?.mainOverlay)
 
   const activeGroupId = () => s()?.config.activeGroupId ?? ALL_GROUP_ID
-  const watchlist = () => filterWatchlistByGroup(s()?.config.watchlist ?? [], activeGroupId())
-  const quotes = () => filterQuotesByGroup(s()?.quotes ?? [], s()?.config.watchlist ?? [], activeGroupId())
-  const watchItem = () => {
-    const list = watchlist()
-    return list[selectedIndex()] ?? list[0]
-  }
+  const watchlist = createMemo(() => filterWatchlistByGroup(s()?.config.watchlist ?? [], activeGroupId()))
+  const quotes = createMemo(() => filterQuotesByGroup(s()?.quotes ?? [], s()?.config.watchlist ?? [], activeGroupId()))
+  const watchItem = createMemo(() => {
+    const qList = quotes()
+    const wList = watchlist()
+    const activeQ = qList[selectedIndex()] ?? qList[0]
+    if (activeQ) return wList.find((w) => w.code === activeQ.code) ?? wList[selectedIndex()] ?? wList[0]
+    return wList[selectedIndex()] ?? wList[0]
+  })
 
   createEffect(() => {
     const n = quotes().length
@@ -125,7 +128,6 @@ export function Mini(props: { flash: boolean }) {
     wheelMode,
     klinePeriod: loaders.klinePeriod,
     onSelectPeriod: loaders.selectPeriod,
-    onStepStock: (delta) => previews.stepCombinedTab(delta),
   })
 
   createEffect(() => {
@@ -183,10 +185,12 @@ export function Mini(props: { flash: boolean }) {
     if (drill.historyDrillDay()) {
       e.preventDefault(); e.stopPropagation()
       drill.stepHistoryDay(e.deltaY > 0 ? 1 : -1)
+      return
     }
+    handleTabsWheel(e)
   }
 
-  const combinedTabs = (): PillTabItem[] => [
+  const combinedTabs = createMemo<PillTabItem[]>(() => [
     ...quotes().map((q) => ({ id: q.code, label: q.name, title: `${q.name} (${q.code})` })),
     ...previews.previewTabs().map((p) => ({
       id: p.code,
@@ -195,7 +199,7 @@ export function Mini(props: { flash: boolean }) {
       preview: true,
       onClose: () => previews.closePreviewTab(p.code),
     })),
-  ]
+  ])
 
   const activeTabIndex = () => {
     const code = previews.activePreviewCode()

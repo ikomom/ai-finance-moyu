@@ -259,7 +259,7 @@ export function MiniBody(props: MiniBodyProps) {
               expmaColors={indicatorParams().expmaColors}
               macdParams={indicatorParams().macd}
               onToggleOverlayMode={props.onToggleOverlayMode}
-              period={props.klinePeriod?.()}
+              period={props.klinePeriod?.()} wheelZoom={(s().config.miniWheelMode ?? 'off') === 'off' || (s().config.miniWheelMode ?? 'off') === 'multiday'}
               drillableDates={props.drillableDates?.() ?? props.multiDayTrend?.()?.days.map((d) => d.date.replace(/-/g, '').slice(0, 8)) ?? []}
               onHoverBar={(bar, extra) => { setHoveredKBar(bar); setHoveredKExtra(extra ?? null) }}
               onSelectBar={(bar) => {

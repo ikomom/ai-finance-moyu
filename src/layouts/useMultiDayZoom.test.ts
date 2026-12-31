@@ -304,34 +304,27 @@ describe('useMultiDayZoom hook', () => {
     })
   })
 
-  it('switches stocks in switch_stock mode regardless of trend or kline mode', () => {
+  it('yields chart wheel in switch_stock mode so card-level switcher handles it', () => {
     createRoot((dispose) => {
       const [mode, setMode] = createSignal<MiniMode>('trend')
-      const onStepStock = vi.fn()
-      const onClearHover = vi.fn()
 
       const zoom = useMultiDayZoom({
         activeMode: mode,
         setManualMode: setMode,
         isDrilling: () => false,
         availableDays: () => MAX_TREND_DAYS,
-        onClearHover,
+        onClearHover: () => {},
         wheelMode: () => 'switch_stock',
-        throttleMs: 0,
-        onStepStock,
       })
 
-      zoom.handleChartWheel(new WheelEvent('wheel', { deltaY: 120, cancelable: true }))
-      expect(onStepStock).toHaveBeenLastCalledWith(1)
-      zoom.handleChartWheel(new WheelEvent('wheel', { deltaY: -120, cancelable: true }))
-      expect(onStepStock).toHaveBeenLastCalledWith(-1)
+      const trendEv = new WheelEvent('wheel', { deltaY: 120, cancelable: true })
+      zoom.handleChartWheel(trendEv)
+      expect(trendEv.defaultPrevented).toBe(false)
 
       setMode('kline')
-      zoom.handleChartWheel(new WheelEvent('wheel', { deltaY: 120, cancelable: true }))
-      expect(onStepStock).toHaveBeenLastCalledWith(1)
-      zoom.handleChartWheel(new WheelEvent('wheel', { deltaY: -120, cancelable: true }))
-      expect(onStepStock).toHaveBeenLastCalledWith(-1)
-      expect(onClearHover).toHaveBeenCalledTimes(4)
+      const klineEv = new WheelEvent('wheel', { deltaY: -120, cancelable: true })
+      zoom.handleChartWheel(klineEv)
+      expect(klineEv.defaultPrevented).toBe(false)
 
       dispose()
     })

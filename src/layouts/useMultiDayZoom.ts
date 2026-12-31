@@ -93,7 +93,6 @@ export interface UseMultiDayZoomParams {
   wheelMode?: Accessor<MiniWheelMode>
   klinePeriod?: Accessor<KlinePeriod>
   onSelectPeriod?: (p: KlinePeriod) => void
-  onStepStock?: (delta: 1 | -1) => void
 }
 
 export function useMultiDayZoom(params: UseMultiDayZoomParams) {
@@ -138,7 +137,11 @@ export function useMultiDayZoom(params: UseMultiDayZoomParams) {
     if (params.isDrilling()) return
 
     const mode: MiniWheelMode = params.wheelMode?.() ?? 'multiday'
-    if (mode === 'off') return
+    if (mode === 'off') {
+      e.stopPropagation()
+      return
+    }
+    if (mode === 'switch_stock') return
 
     if (mode === 'multiday' && params.activeMode() === 'kline') return
 
@@ -148,14 +151,6 @@ export function useMultiDayZoom(params: UseMultiDayZoomParams) {
     const now = Date.now()
     const throttle = params.throttleMs ?? DEFAULT_WHEEL_THROTTLE_MS
     if (now - lastWheelAt < throttle) return
-
-    if (mode === 'switch_stock') {
-      if (e.deltaY === 0) return
-      lastWheelAt = now
-      params.onClearHover()
-      params.onStepStock?.(e.deltaY > 0 ? 1 : -1)
-      return
-    }
 
     if (mode === 'trend_kline') {
       lastWheelAt = now

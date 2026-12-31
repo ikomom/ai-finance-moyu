@@ -345,6 +345,82 @@ describe('Mini layout', () => {
     setSelected(0)
     host.remove()
   })
+
+  it('switches stocks anywhere on mini card when miniWheelMode is switch_stock', () => {
+    setSelected(0)
+    const base = snapshotWith()
+    setSnapshot(snapshotWith({
+      config: {
+        ...base.config,
+        miniWheelMode: 'switch_stock',
+        watchlist: [
+          ...base.config.watchlist,
+          { code: 'sz300750', name: '宁德时代', costPrice: null, shares: null, priceLines: [] },
+        ],
+      },
+      quotes: [
+        ...base.quotes,
+        {
+          ...base.quotes[0],
+          code: 'sz300750',
+          name: '宁德时代',
+          price: 250,
+          preClose: 245,
+          change: 5,
+          changePct: 2.04,
+        },
+      ],
+    }))
+    const host = mount(() => Mini({ flash: false }))
+    const chartLeft = host.querySelector('.mini-chart-left')!
+
+    expect(host.querySelector('.stock-tab.active')?.textContent?.trim()).toBe('浦发银行')
+    chartLeft.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true }))
+    expect(host.querySelector('.stock-tab.active')?.textContent?.trim()).toBe('宁德时代')
+
+    setSelected(0)
+    host.remove()
+  })
+
+  it('switches stocks from StockHeader even when miniWheelMode is off while keeping chart inert', () => {
+    setSelected(0)
+    const base = snapshotWith()
+    setSnapshot(snapshotWith({
+      config: {
+        ...base.config,
+        miniWheelMode: 'off',
+        watchlist: [
+          ...base.config.watchlist,
+          { code: 'sz300750', name: '宁德时代', costPrice: null, shares: null, priceLines: [] },
+        ],
+      },
+      quotes: [
+        ...base.quotes,
+        {
+          ...base.quotes[0],
+          code: 'sz300750',
+          name: '宁德时代',
+          price: 250,
+          preClose: 245,
+          change: 5,
+          changePct: 2.04,
+        },
+      ],
+    }))
+    const host = mount(() => Mini({ flash: false }))
+    const chartLeft = host.querySelector('.mini-chart-left')!
+    const header = host.querySelector('.stock-header-container')!
+
+    expect(host.querySelector('.stock-tab.active')?.textContent?.trim()).toBe('浦发银行')
+    chartLeft.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true }))
+    expect(host.querySelector('.stock-tab.active')?.textContent?.trim()).toBe('浦发银行')
+
+    header.dispatchEvent(new WheelEvent('wheel', { deltaY: 120, bubbles: true, cancelable: true }))
+    expect(host.querySelector('.stock-tab.active')?.textContent?.trim()).toBe('宁德时代')
+
+    setSelected(0)
+    host.remove()
+  })
 })
 
 describe('Global layout', () => {

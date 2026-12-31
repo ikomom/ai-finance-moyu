@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.5.4] - 2026-12-31
+
+### ⚡ 迷你图滚轮切股手感与响应优化
+- **标头价格区全模式支持滚轮切股**：无论行情区滚轮设为哪一档，鼠标悬停在顶部个股标签栏或标头大字价格区均可直接滚轮切换组内个股（「关闭」模式下画布区仍保持防误触）；选择「组内切股」时整张卡片统一采用低延迟响应。
+- **彻底消除连续滚轮切股卡顿**：优化顶部标签栏原地更新与连续切股即时定位（避免动画堆叠滞后），为 K 线、5 日分时及历史日期加载增加切股防抖与按标的独立并发，并同步修复部分标的行情未到时切股错位的问题。
+- **修复 K 线视图下的滚轮冲突**：在「组内切股」「分时↔日K」「全周期」模式下，K 线画布普通滚轮正常执行切股或切周期，按住 `Ctrl + 滚轮` 仍可随时缩放 K 线根数。
+
 ## [0.5.3] - 2026-12-30
 
 ### 🎨 配置中心现代化无边框改版与「交互偏好」菜单
